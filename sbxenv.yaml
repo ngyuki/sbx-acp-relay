@@ -1,0 +1,15 @@
+schemaVersion: "1"
+name: sbx-claude-acp
+
+# この検証は ~/.sbxenv.yaml に依存しない。PATH を明示して実行すること（例: sbx env create .）
+agent: claude
+
+# claude-agent-acp（ACP アダプター）を入れる mixin。再現性のためタグを固定する
+kits:
+  - docker.io/sbx/claude-acp:0.119.2
+
+# ホストで動かすコード（experiments/）をサンドボックスから書き換えられないよう、テスト用サブディレクトリのみをマウントする
+workspace: ${{ env.projectDir }}/workspace
+
+env:
+  LANG: C.UTF-8
