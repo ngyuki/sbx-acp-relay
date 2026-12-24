@@ -118,3 +118,113 @@ sbx exec -i --no-progress sbx-claude-acp claude-agent-acp
     - 3 つとも `-32601`（Method not found）が返りました
     - クライアントはこれらのハンドラーを登録しておらず、届いたリクエストを記録して SDK の既定のエラーを返すだけです
     - 偽エージェントが受け取った `clientCapabilities` は `fs.readTextFile: false`、`fs.writeTextFile: false`、`terminal: false` でした
+
+## 4. 複数ターンと途中経過（実測）
+
+スクリプトは `experiments/turns.ts` です。モデルは `sonnet` に固定しました（`session/set_config_option` の `model`）。
+
+識別子のシナリオ（sbx-claude-relay の 3 章と同じ）に、ツールを使う 1 ターンを足して実行しました。
+
+| Turn | answer                        | claude PID | stopReason | wall ms | ttft ms |
+|------|-------------------------------|------------|------------|---------|---------|
+| 1    | `k7Qm2xVp9RtL`                | 324        | `end_turn` | 2624    | 2398    |
+| 2    | `k7Qm2xVp9RtL`                | 324        | `end_turn` | 2086    | 1992    |
+| 3    | `LtR9pVx2mQ7k`                | 324        | `end_turn` | 1606    | 1590    |
+| 4    | `k7Qm2xVp9RtL / LtR9pVx2mQ7k` | 324        | `end_turn` | 1688    | 1569    |
+| 5    | `ls -la` の結果（`.gitkeep`） | 324        | `end_turn` | 3958    | 3915    |
+
+- `session/prompt` の応答（`stopReason`）でターンの完了を判定できます。応答には `usage`（`inputTokens` `outputTokens` `cachedReadTokens` `cachedWriteTokens`）が入っていました
+- すべてのターンで claude のプロセスが同じで、会話の文脈が保たれました
+- 届いた `session/update` の種類は以下のとおりです
+    - `agent_message_chunk`：回答の本文（細切れ）
+    - `tool_call`：ツールの実行の開始（`title: "Terminal"`、`kind: "execute"`、`status: "pending"`）
+    - `tool_call_update`：ツールの入力の確定、進捗、結果（`status: "completed"` と、出力を含む `content`）
+    - `usage_update`：トークンの使用量
+    - `available_commands_update`：使えるスラッシュコマンドの一覧（`session/new` の直後）
+    - `session_info_update`：セッションのタイトルなど（1 ターン目）
+- Bash はサンドボックス内で claude 自身が実行しました。クライアントは `terminal` を宣言していないので、`terminal/*` は呼ばれませんでした（届いたリクエストは 0 件）
+
+## 5. 実行中のターンの中断（実測）
+
+スクリプトは `experiments/cancel.ts` です。
+
+- Bash で `sleep 60 && echo done` を実行している最中に `session/cancel`（通知）を送ると、64ms で `session/prompt` が `stopReason: "cancelled"` で返りました
+- 最後の `tool_call_update` は `status: "failed"` でした
+- サンドボックス内の `sleep 60` は、中断の 1 秒後には残っていませんでした
+- 中断の後も同じセッションで続けられ、エージェントは「直前のコマンドは中断された」と答えました
+- `session/cancel` は ACP の仕様にある標準の通知です。sbx-claude-relay のように、文書化されていない `control_request` や SDK の内部に頼らずに済みます
+
+## 6. 許可の問い合わせ（実測）
+
+スクリプトは `experiments/permission.ts` です。
+
+- sbx の既定では `bypassPermissions` のため、問い合わせは来ません（2 章）。`session/set_mode` で `default` に切り替えてから試しました（応答は `{}`）
+- Write ツールの実行前に、`session/request_permission` がホストに届きました
+    - `toolCall` には `kind: "edit"`、`title: "Write perm-deny.txt"`、書き込む内容の `diff`、`locations`、`rawInput` が入っていました
+    - `options` は `allow-once`（`allow_once`）、`allow-with-updates`（`allow_always`、このセッションの編集をすべて許可）、`reject`（`reject_once`）の 3 つでした
+- `reject` を返すと書き込みは行われず、エージェントは「User refused permission to run tool」と報告しました。ファイルは作られませんでした
+- `allow-once` を返すと書き込まれ、ワークスペースにファイルができました
+- 問い合わせは ACP の標準のリクエストで、`sbx exec` の stdin/stdout を通って届きます
+
+## 7. 起動し直しての再開（実測）
+
+スクリプトは `experiments/load.ts` です。
+
+1 つ目のプロセスで合言葉を覚えさせて stdin を閉じ、新しい `sbx exec` で 2 通りの方法で再開しました。
+
+| 方法             | 応答までの時間 | 履歴のリプレイ                                       | 合言葉 |
+|------------------|----------------|------------------------------------------------------|--------|
+| `session/load`   | 732ms          | `user_message_chunk` 1 件、`agent_message_chunk` 1 件 | 答えた |
+| `session/resume` | 595ms          | なし                                                 | 答えた |
+
+- 会話の履歴はサンドボックス内の `~/.claude` に残るので、プロセスを起動し直しても同じ `sessionId` で再開できます
+- `session/load` は、再開する前に過去のやり取りを `session/update` で送り直します。画面に履歴を表示するクライアント向けです
+- `session/resume` はリプレイ無しで再開します。MCP サーバーから使うならこちらで足ります
+- `session/list` で、ワークスペースのセッションの一覧も取れました
+- アダプターは claude を `--resume=<sessionId>` で起動していました（sbx-claude-relay の再開と同じ仕組みです）
+
+## 8. プロセスの片付け（実測）
+
+スクリプトは `experiments/cleanup.ts` です。ホスト側の止め方ごとに、サンドボックス内のプロセスを 1 秒ごとに確かめました。
+
+| ケース                                       | ホストの `sbx exec` の終了 | サンドボックス内                                      |
+|----------------------------------------------|----------------------------|-------------------------------------------------------|
+| (a) アイドル中に stdin を閉じる              | 終了コード 0               | claude が PPID 1 で約 4 秒残り、その後消えた          |
+| (b) ターン中（`sleep 30`）に stdin を閉じる  | 0.1 秒で終了コード 0       | claude が約 4 秒残り、その後消えた。`sleep` も消えた  |
+| (c) ターン中（`sleep 30`）に SIGKILL         | SIGKILL                    | claude が約 4 秒残り、その後消えた。`sleep` も消えた  |
+| (d) `run_in_background` の `sleep 90` がある | 0.7 秒で終了コード 0       | claude が約 3 秒残り、その後消えた。`sleep 90` も消えた |
+
+- どのケースでも、ラッパーとアダプターはすぐに終わりました。claude は親を失って PPID 1 になり、数秒後に終わりました（アダプターが SDK の `close()` で claude を止め、claude が後片付けをしてから終わるためと思われます）
+- ターン中に stdin を閉じると、ターンは完了せずに打ち切られます。sbx-claude-relay（3 章）では claude がターンを最後まで終えてから終了したので、動きが違います
+- `run_in_background` のタスクがあっても、claude はタスクを止めて終わりました。sbx-claude-relay（3 章）では EOF の後もタスクが終わるまで（約 700 秒）claude が残ったので、これも違います
+- ホストの `sbx exec` を SIGKILL しても、stdin の EOF がサンドボックスに届くので、同じように片付きました
+- `nohup ... &` で切り離したプロセスは試していません。claude の子ではなくなるので、sbx-claude-relay と同じく残ると思われます
+
+## 9. 起動と 1 ターンの時間（実測）
+
+スクリプトは `experiments/bench.ts` です。sbx-claude-relay の 6 章と同じ質問（ツールを使わない短い質問を 5 ターン）を、モデル `sonnet` で 2 回実行しました。
+
+起動にかかった時間は以下のとおりです。
+
+| 回 | `initialize`（`sbx exec` 込み） | `session/new` | モデルの設定 | 合計   |
+|----|---------------------------------|---------------|--------------|--------|
+| 1  | 797ms                           | 425ms         | 55ms         | 1276ms |
+| 2  | 945ms                           | 519ms         | 49ms         | 1514ms |
+
+- 2 章では `session/new` に 3288ms かかりました。サンドボックスを作った直後の最初の起動だったためと思われます
+
+1 ターンにかかった時間は以下のとおりです（1 回目）。
+
+| turn | wall ms | ttft ms | cache_read | cache_create |
+|------|---------|---------|------------|--------------|
+| 1    | 1603    | 1437    | 28164      | 17876        |
+| 2    | 1627    | 1602    | 46040      | 12882        |
+| 3    | 1019    | 919     | 58922      | 54           |
+| 4    | 876     | 761     | 58976      | 21           |
+| 5    | 1070    | 937     | 58997      | 745          |
+
+- 2 回目もほぼ同じでした（3〜5 ターン目は 829〜1025ms）
+- sbx-claude-relay の常駐方式（6 章の B）は 3〜5 ターン目が 650〜832ms でした。日も時間帯も違うので推論時間のばらつきを含みますが、同じ程度です
+- ACP の応答には claude の `duration_ms` が無いので、relay の 6 章のように「wall − duration_ms」でオーバーヘッドを出せません。wall と ttft の差は 25〜170ms でした
+- キャッシュされるトークンが relay（約 41000）より多く、約 59000 でした。アダプターが足すシステムプロンプトやツールの分と思われます
+- 都度起動に比べて有利なのは relay と同じです。起動し直す場合のコストは、`sbx exec` + `initialize` + `session/resume` で約 1.4〜1.6 秒です（7 章、本章）

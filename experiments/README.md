@@ -15,3 +15,9 @@
 | `lib/fake-agent.ts`   | `fs-deny.ts` 用の偽エージェント（ホスト内で動く）                                  | -    | -        |
 | `fs-deny.ts`          | クライアントが `fs/*` と `terminal/*` を提供せず、呼ばれたらエラーを返すか         | 3 章 | なし     |
 | `probe.ts`            | `initialize` と `session/new` の応答（capability、モード、設定項目）と起動時間     | 2 章 | なし     |
+| `turns.ts`            | 複数ターンの文脈の維持と、`session/update` の種類                                  | 4 章 | あり     |
+| `cancel.ts`           | `session/cancel` で実行中のターン（`sleep 60`）を止められるか                      | 5 章 | あり     |
+| `permission.ts`       | `session/request_permission` が届き、拒否と許可を返せるか                          | 6 章 | あり     |
+| `load.ts`             | 起動し直して `session/load` と `session/resume` で再開できるか                     | 7 章 | あり     |
+| `cleanup.ts`          | stdin を閉じる、SIGKILL、バックグラウンドタスクの各場合に、プロセスが残るか        | 8 章 | あり     |
+| `bench.ts`            | 起動と 1 ターンの時間（sbx-claude-relay の 6 章と同じ質問）                        | 9 章 | あり     |
