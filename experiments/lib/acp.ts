@@ -16,7 +16,8 @@ import * as acp from "@agentclientprotocol/sdk";
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const WORKSPACE = join(REPO_ROOT, "workspace");
 export const DEFAULT_SANDBOX = "sbx-claude-acp";
-export const DEFAULT_MODEL = "claude-sonnet-5-5";
+// configOptions の model はエイリアスで指定する（default / opus / fable / sonnet / haiku）
+export const DEFAULT_MODEL = "sonnet";
 
 // initialize で宣言する capability。fs と terminal は提供しない
 export const CLIENT_CAPABILITIES: acp.ClientCapabilities = {
