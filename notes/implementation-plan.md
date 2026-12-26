@@ -35,8 +35,8 @@
 
 ### 3. MCP サーバー
 
-- `src/server.ts` と `src/main.ts` を作り、`.mcp.json` を PoC から差し替える（`--agent claude`）
-- Codex 用に `.codex/config.toml` を作る（`--agent codex`）
+- `src/server.ts` と `src/main.ts` を作り、`.mcp.json` を PoC から差し替える（`--agent claude` と `SBX_ACP_RELAY_SANDBOX`）
+- Codex 用に `.codex/config.toml` を作る（`--agent codex` と `SBX_ACP_RELAY_SANDBOX`）
 - `tests/startup.ts` を作る（ツールの一覧、`status`、偽のエージェントでの一連の操作）
 - `experiments/mcp-poc/` は検証の記録として残す
 
