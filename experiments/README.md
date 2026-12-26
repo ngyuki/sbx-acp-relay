@@ -28,3 +28,5 @@ sbx exec sbx-claude-acp ps -eo pid,ppid,etime,args
 | `load.ts`             | 起動し直して `session/load` と `session/resume` で再開できるか                     | 7 章 | あり     |
 | `cleanup.ts`          | stdin を閉じる、SIGKILL、バックグラウンドタスクの各場合に、プロセスが残るか        | 8 章 | あり     |
 | `bench.ts`            | 起動と 1 ターンの時間（sbx-claude-relay の 6 章と同じ質問）                        | 9 章 | あり     |
+| `mcp-poc/server.ts`   | 最小の stdio MCP サーバー。`.mcp.json` からホストの Claude Code が起動する         | -    | あり     |
+| `mcp-poc/smoke.ts`    | MCP サーバーのツールを、プロンプトを送らずに呼べるか                               | -    | なし     |

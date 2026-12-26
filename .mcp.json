@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "sbx-claude-acp-poc": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/experiments/mcp-poc/server.ts"]
+    }
+  }
+}
