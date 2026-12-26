@@ -28,7 +28,7 @@ sbx 内で `claude-agent-acp` を ACP エージェントとして動かし、ホ
 
 Codex（`codex-acp`）でも、同じスクリプトと MCP サーバーで同じ項目がすべてできました（11 章）。
 
-sbx-claude-relay との比較は [comparison.md](comparison.md)、本実装の方針案は [design.md](design.md) にあります。
+sbx-claude-relay との比較は [comparison.md](comparison.md)、設計は [design.md](design.md) にあります。
 
 ## 環境
 
