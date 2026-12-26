@@ -12,7 +12,7 @@ sbx（Docker Sandboxes）内の Claude Code / Codex を、ホスト側の同じ�
 |--------------------------------|----------------------------------------------------------------|
 | `notes/requirements.md`        | 実装や変更の前に必ず読む。満たすべき要件と制約                 |
 | `notes/design.md`              | 実装や変更の前に必ず読む。構成、不変条件、ソースとの対応       |
-| `notes/implementation-plan.md` | 最初の版を実装している間。段階と完了の条件                     |
+| `notes/implementation-plan.md` | 経緯を知りたいときだけ。完了済みの、最初の版の実装計画         |
 | `notes/verification.md`        | 設計の根拠を確かめるとき。sbx とアダプターの実測結果           |
 | `notes/comparison.md`          | sbx-claude-relay との違いを知りたいとき                        |
 | `experiments/README.md`        | 再検証するとき。検証スクリプトと章の対応                       |
