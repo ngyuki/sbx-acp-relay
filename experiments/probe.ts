@@ -1,11 +1,11 @@
 // initialize と session/new だけを行い、エージェントの capability、モード、設定項目、起動時間を記録する。
 // プロンプトは送らないので API の利用料はかからない。
 //
-// usage: node experiments/probe.ts   （SBX_SANDBOX でサンドボックス名を変えられる。既定は sbx-claude-acp）
+// usage: node experiments/probe.ts   （ACP_AGENT で claude と codex を切り替える）
 
 import { spawnSync } from "node:child_process";
 import {
-    CLIENT_CAPABILITIES, SbxAcp, agentProcs, hostSbxExecProcs, now, sandboxName, sandboxPs, sleep,
+    CLIENT_CAPABILITIES, PROFILE, SbxAcp, agentProcs, hostSbxExecProcs, now, sandboxName, sandboxPs, sleep,
 } from "./lib/acp.ts";
 
 const sandbox = sandboxName();
@@ -16,10 +16,10 @@ function sh(cmd: string): string {
 }
 
 console.log("== versions");
-console.log("claude:", sh("claude --version"));
-console.log("adapter:", sh("grep '\"version\"' /opt/claude-agent-acp/lib/node_modules/@agentclientprotocol/claude-agent-acp/package.json"));
+console.log(`${PROFILE.cli}:`, sh(`${PROFILE.cli} --version`));
+console.log("adapter:", sh(`grep '"version"' ${PROFILE.adapterPackage}`));
 console.log("node:", sh("node --version"));
-console.log("claude-agent-acp:", sh("ls -l $(command -v claude-agent-acp)"));
+console.log(`${PROFILE.command}:`, sh(`ls -l $(command -v ${PROFILE.command})`));
 
 console.log("\n== v1: initialize + session/new");
 const t0 = now();

@@ -3,7 +3,7 @@
 //
 // usage: node experiments/cleanup.ts [idle|turn-eof|turn-kill|background]...   （省略時はすべて）
 
-import { SbxAcp, hostSbxExecProcs, now, sandboxPs, sleep } from "./lib/acp.ts";
+import { PROFILE, SbxAcp, hostSbxExecProcs, now, sandboxPs, sleep } from "./lib/acp.ts";
 
 // 関係するプロセスだけを短い名前にして返す
 function snapshot(): string[] {
@@ -14,9 +14,9 @@ function snapshot(): string[] {
         const [pid, ppid] = f;
         const args = f.slice(3).join(" ");
         let name: string | null = null;
-        if (/\/usr\/local\/bin\/claude-agent-acp/.test(args)) name = "wrapper";
-        else if (/claude-agent-acp\/dist\/index\.js/.test(args)) name = "adapter";
-        else if (/\/claude --output-format/.test(args)) name = "claude";
+        if (new RegExp(`/usr/local/bin/${PROFILE.command}`).test(args)) name = "wrapper";
+        else if (new RegExp(`${PROFILE.command}/dist/index\\.js`).test(args)) name = "adapter";
+        else if (PROFILE.process.test(args)) name = PROFILE.cli;
         else if (/^sleep \d+$/.test(args) && !/infinity/.test(args)) name = args;
         if (name) out.push(`${name}(${pid}<-${ppid})`);
     }

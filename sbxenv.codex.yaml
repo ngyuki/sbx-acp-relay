@@ -1,0 +1,15 @@
+schemaVersion: "1"
+name: sbx-codex-acp
+
+# codex-acp の実測用。claude 用の sbxenv.yaml とは別のサンドボックスにする（例: sbx env create sbxenv.codex.yaml）
+agent: codex
+
+# codex-acp（ACP アダプター）を入れる mixin。再現性のためタグを固定する
+kits:
+  - docker.io/sbx/codex-acp:2.18.0
+
+# claude 用と同じく、テスト用サブディレクトリのみをマウントする
+workspace: ${{ env.projectDir }}/workspace
+
+env:
+  LANG: C.UTF-8

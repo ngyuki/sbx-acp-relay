@@ -7,7 +7,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import * as acp from "@agentclientprotocol/sdk";
-import { SbxAcp, WORKSPACE, agentProcs, hostSbxExecProcs, sandboxPs, sanitize, sleep } from "./lib/acp.ts";
+import { PROFILE, SbxAcp, WORKSPACE, agentProcs, hostSbxExecProcs, sandboxPs, sanitize, sleep } from "./lib/acp.ts";
 
 const denyFile = join(WORKSPACE, "perm-deny.txt");
 const allowFile = join(WORKSPACE, "perm-allow.txt");
@@ -31,16 +31,16 @@ const c = SbxAcp.start({
 await c.initialize();
 const s = await c.newSession();
 await c.setModel(s.sessionId);
-const m = await c.agent.request(acp.methods.agent.session.setMode, { sessionId: s.sessionId, modeId: "default" });
-console.log("set_mode default:", JSON.stringify(m));
+const m = await c.agent.request(acp.methods.agent.session.setMode, { sessionId: s.sessionId, modeId: PROFILE.askMode });
+console.log(`set_mode ${PROFILE.askMode}:`, JSON.stringify(m));
 
 decide = "reject";
-const r1 = await c.prompt(s.sessionId, `Write ツールで ${denyFile} に "hello" と書いてください。拒否されたら、再試行せずにそのことを報告してください。`);
+const r1 = await c.prompt(s.sessionId, `ファイルを編集するツールで ${denyFile} に "hello" と書いてください。拒否されたら、再試行せずにそのことを報告してください。`);
 console.log("turn 1:", r1.response.stopReason, sanitize(r1.text).slice(0, 300));
 console.log("deny file exists:", existsSync(denyFile));
 
 decide = "allow";
-const r2 = await c.prompt(s.sessionId, `Write ツールで ${allowFile} に "hello" と書いてください。`);
+const r2 = await c.prompt(s.sessionId, `ファイルを編集するツールで ${allowFile} に "hello" と書いてください。`);
 console.log("turn 2:", r2.response.stopReason, sanitize(r2.text).slice(0, 300));
 console.log("allow file exists:", existsSync(allowFile));
 

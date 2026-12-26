@@ -1,4 +1,4 @@
-// sbx 内の claude-agent-acp を `sbx exec -i` で起動し、ACP クライアントとして話すための共通部品。
+// sbx 内の ACP アダプター（claude-agent-acp など）を `sbx exec -i` で起動し、ACP クライアントとして話すための共通部品。
 //
 // セキュリティ上の制約をここで担保する:
 // - `sbx exec` に -e を付けず、ホストの環境変数・認証情報をサンドボックスに渡さない
@@ -15,9 +15,50 @@ import * as acp from "@agentclientprotocol/sdk";
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 export const WORKSPACE = join(REPO_ROOT, "workspace");
-export const DEFAULT_SANDBOX = "sbx-claude-acp";
-// configOptions の model はエイリアスで指定する（default / opus / fable / sonnet / haiku）
-export const DEFAULT_MODEL = "sonnet";
+
+export interface AgentProfile {
+    // 既定のサンドボックス名（SBX_SANDBOX で変えられる）
+    sandbox: string;
+    // サンドボックス内で起動する ACP アダプター
+    command: string;
+    // adapter の package.json
+    adapterPackage: string;
+    // エージェント本体の CLI
+    cli: string;
+    // configOptions の model に渡す値。空なら既定のモデルのまま使う
+    model: string;
+    // 許可の問い合わせを受け取るためのモード
+    askMode: string;
+    // サンドボックス内の本体のプロセス
+    process: RegExp;
+}
+
+const PROFILES: Record<string, AgentProfile> = {
+    claude: {
+        sandbox: "sbx-claude-acp",
+        command: "claude-agent-acp",
+        adapterPackage: "/opt/claude-agent-acp/lib/node_modules/@agentclientprotocol/claude-agent-acp/package.json",
+        cli: "claude",
+        // エイリアスで指定する（default / opus / fable / sonnet / haiku）
+        model: "sonnet",
+        askMode: "default",
+        process: /\/claude --output-format/,
+    },
+    codex: {
+        sandbox: "sbx-codex-acp",
+        command: "codex-acp",
+        adapterPackage: "/opt/codex-acp/lib/node_modules/@agentclientprotocol/codex-acp/package.json",
+        cli: "codex",
+        model: process.env.ACP_MODEL ?? "",
+        askMode: "read-only",
+        process: /codex\S* .*app-server/,
+    },
+};
+
+// 検証するエージェント。環境変数 ACP_AGENT で選ぶ（claude か codex。既定は claude）
+export const AGENT = process.env.ACP_AGENT || "claude";
+if (!Object.hasOwn(PROFILES, AGENT)) throw new Error(`unknown ACP_AGENT: ${AGENT}`);
+export const PROFILE = PROFILES[AGENT];
 
 // initialize で宣言する capability。fs と terminal は提供しない
 export const CLIENT_CAPABILITIES: acp.ClientCapabilities = {
@@ -26,7 +67,7 @@ export const CLIENT_CAPABILITIES: acp.ClientCapabilities = {
 };
 
 export function sandboxName(): string {
-    return process.env.SBX_SANDBOX || DEFAULT_SANDBOX;
+    return process.env.SBX_SANDBOX || PROFILE.sandbox;
 }
 
 export function logDir(): string {
@@ -157,7 +198,7 @@ export class SbxAcp {
         }
         const args = ["exec", "-i", "--no-progress"];
         if (opts.workdir) args.push("-w", opts.workdir);
-        args.push(sandbox, "claude-agent-acp");
+        args.push(sandbox, PROFILE.command);
         const child = spawn("sbx", args, { stdio: ["pipe", "pipe", "pipe"] });
         return new SbxAcp(child, { ...opts, sandbox });
     }
@@ -185,7 +226,9 @@ export class SbxAcp {
         return r;
     }
 
-    async setModel(sessionId: string, model = DEFAULT_MODEL): Promise<unknown> {
+    async setModel(sessionId: string, model = PROFILE.model): Promise<unknown> {
+        // モデルの指定が無いエージェントは、既定のモデルのまま使う
+        if (!model) return undefined;
         return this.agent.request(acp.methods.agent.session.setConfigOption, {
             sessionId,
             configId: "model",
@@ -242,7 +285,7 @@ export function sandboxPs(sandbox = sandboxName()): string {
 // エージェント関連のプロセスだけを抜き出す
 export function agentProcs(ps: string): string[] {
     return ps.split("\n").filter((l) =>
-        /claude|node|sleep/.test(l) && !/ps -eo/.test(l));
+        /claude|codex|node|sleep/.test(l) && !/ps -eo/.test(l));
 }
 
 export function hostSbxExecProcs(): string[] {

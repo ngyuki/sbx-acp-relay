@@ -4,7 +4,7 @@
 // usage: node experiments/turns.ts
 
 import {
-    SbxAcp, agentProcs, hostSbxExecProcs, sandboxPs, sanitize, sleep, summarizeUpdates,
+    PROFILE, SbxAcp, agentProcs, hostSbxExecProcs, sandboxPs, sanitize, sleep, summarizeUpdates,
 } from "./lib/acp.ts";
 
 const turns = [
@@ -15,8 +15,8 @@ const turns = [
     "Bash で `ls -la` を実行して、カレントディレクトリにあるファイル名を答えてください。",
 ];
 
-function claudePid(): string {
-    const l = agentProcs(sandboxPs()).find((x) => /\/claude --output-format/.test(x));
+function agentPid(): string {
+    const l = agentProcs(sandboxPs()).find((x) => PROFILE.process.test(x));
     return l?.trim().split(/\s+/)[0] ?? "?";
 }
 
@@ -32,7 +32,7 @@ for (const [i, text] of turns.entries()) {
     const r = await c.prompt(s.sessionId, text);
     const counts = summarizeUpdates(r.updates);
     Object.keys(counts).forEach((k) => kinds.add(k));
-    const pid = claudePid();
+    const pid = agentPid();
     console.log(`\n== turn ${i + 1}`);
     console.log("stopReason:", r.response.stopReason, "usage:", JSON.stringify((r.response as any).usage ?? null));
     console.log("updates:", JSON.stringify(counts));
@@ -47,7 +47,7 @@ for (const [i, text] of turns.entries()) {
     rows.push(`| ${i + 1} | ${sanitize(r.text).replace(/\n/g, " ").slice(0, 40)} | ${pid} | ${r.response.stopReason} | ${r.wallMs.toFixed(0)} | ${r.ttftMs?.toFixed(0) ?? "-"} |`);
 }
 
-console.log("\n| turn | answer | claude PID | stopReason | wall ms | ttft ms |");
+console.log("\n| turn | answer | agent PID | stopReason | wall ms | ttft ms |");
 console.log(rows.join("\n"));
 console.log("update kinds:", JSON.stringify([...kinds]));
 console.log("inbound requests:", JSON.stringify(c.inboundRequests));

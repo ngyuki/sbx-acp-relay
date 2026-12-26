@@ -3,7 +3,9 @@
 [notes/verification.md](../notes/verification.md) の各章の根拠になった検証スクリプト。再検証するときに使う。
 
 - サンドボックスは、リポジトリのルートで `sbx env create .` を実行して作る（作成、削除、作り直しはユーザーが行う）
-- サンドボックス名は環境変数 `SBX_SANDBOX` で変えられる（既定は `sbx-claude-acp`）
+- 検証するエージェントは環境変数 `ACP_AGENT` で選ぶ（`claude` か `codex`。既定は `claude`）
+    - `codex` のサンドボックスは `sbx env create sbxenv.codex.yaml` で作る。モデルは `ACP_MODEL` で指定できる（既定はエージェントの既定のモデル）
+- サンドボックス名は環境変数 `SBX_SANDBOX` で変えられる（既定は `sbx-claude-acp` か `sbx-codex-acp`）
 - 依存はリポジトリのルートで `npm install` して入れる
 - Node の型ストリップで `.ts` を直接実行する（例：`node experiments/probe.ts`）
 - 送受信した JSON-RPC は `$XDG_RUNTIME_DIR/sbx-claude-acp/*.jsonl` に記録する（認証まわりの中身は伏せる）。ホストを再起動すると消える
