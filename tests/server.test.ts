@@ -70,7 +70,7 @@ test("バージョンとツールの一覧を返す", async () => {
     const s = await connect();
     assert.deepEqual(s.client.getServerVersion(), { name: "sbx-acp-relay", version });
     const tools = (await s.client.listTools()).tools.map((t) => t.name);
-    assert.deepEqual(tools.sort(), ["cancel", "send", "start", "status", "stop", "wait"]);
+    assert.deepEqual(tools.sort(), ["cancel", "send", "start", "status", "stop", "wait", "watch"]);
 });
 
 test("起動、送信、待機、中断、停止、再開を続けて行える", async () => {
@@ -160,7 +160,7 @@ test("クライアントが切断したら、サブエージェントを止め�
 });
 
 test("引数が誤っていれば usage を出して終わる", () => {
-    for (const args of [[], ["--agent", "gemini"], ["--agent"], ["--nope"]]) {
+    for (const args of [[], ["--agent", "gemini"], ["--agent"], ["--nope"], ["watch"], ["watch", "/tmp/x"], ["serve"]]) {
         const r = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", input: "" });
         assert.equal(r.status, 2, args.join(" "));
         assert.match(r.stderr, /usage:/);

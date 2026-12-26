@@ -4,6 +4,7 @@
 //   SBX_ACP_RELAY_SANDBOX           対象のサンドボックス名（既定: sbxenv.yaml の name、無ければ <agent>-<ディレクトリ名>）
 //   SBX_ACP_RELAY_MODEL             既定のモデル（既定: エージェントの既定のモデル）
 //   SBX_ACP_RELAY_MAX_WAIT_SECONDS  send/wait で待つ時間の上限（既定: 240）
+//   SBX_ACP_RELAY_WATCH_SPLIT_ARGS  watch のペインを開く tmux split-window のオプション（既定: -d -v -l 30% -b）
 //
 // stdout は MCP の通信に使うため、ログはすべて stderr に出す
 import { readFileSync } from "node:fs";
@@ -11,9 +12,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import type { AgentProfile } from "./agents.ts";
-import { NAME_PATTERN } from "./paths.ts";
+import { NAME_PATTERN, sessionPaths } from "./paths.ts";
 import { resolveSandbox, type ResolvedSandbox } from "./sandbox.ts";
 import { finalText, RelaySession, type Turn } from "./session.ts";
+import { openWatchPane } from "./watch.ts";
 
 const DEFAULT_WAIT_SECONDS = 60;
 // Codex は MCP の呼び出しを既定で 300 秒で打ち切るので、それより短くする
@@ -83,6 +85,8 @@ export async function runServer(profile: AgentProfile): Promise<void> {
     const version = readVersion();
     const defaultModel = process.env.SBX_ACP_RELAY_MODEL || undefined;
     const maxWait = readMaxWait();
+    // シェルを通さずに tmux へ渡すので、空白で区切るだけにする
+    const splitArgs = (process.env.SBX_ACP_RELAY_WATCH_SPLIT_ARGS || "-d -v -l 30% -b").split(/\s+/).filter(Boolean);
     const defaultWait = Math.min(DEFAULT_WAIT_SECONDS, maxWait);
     const waitMs = (seconds: number | undefined) => Math.min(seconds ?? defaultWait, maxWait) * 1000;
 
@@ -129,8 +133,9 @@ export async function runServer(profile: AgentProfile): Promise<void> {
             model: z.string().optional().describe(`Model for the sub agent (default: ${defaultModel ?? "the agent's default"}). An unknown model is rejected with the list of available ones`),
             resume_session_id: z.string().optional().describe("Session id to resume"),
             resume_last: z.boolean().optional().describe("Resume the last session that used this name"),
+            watch: z.boolean().optional().describe("Open a tmux pane that shows the sub agent's activity (default: true when inside tmux)"),
         },
-    }, guard(async ({ name, cwd, model, resume_session_id, resume_last }) => {
+    }, guard(async ({ name, cwd, model, resume_session_id, resume_last, watch }) => {
         if (shuttingDown) throw new Error("the relay server is shutting down");
         if (sessions.get(name)?.alive) throw new Error(`session "${name}" is already running. Call stop first to restart it.`);
         let resume = resume_session_id;
@@ -147,7 +152,13 @@ export async function runServer(profile: AgentProfile): Promise<void> {
             const s = await promise;
             sessions.set(name, s);
             log(`started ${name} (resume=${resume ?? "-"}, cwd=${s.cwd})`);
-            return json({ ...s.snapshot(), resumed: Boolean(resume), previous_turn_lost: s.previousTurnLost });
+            // ペインを開けなくても、サブエージェントは使える
+            let watchPane: string | null = null;
+            let watchError: string | undefined;
+            if (watch ?? Boolean(process.env.TMUX)) {
+                await openWatchPane(s.paths.events, splitArgs, undefined).then((p) => (watchPane = p), (e) => (watchError = e.message));
+            }
+            return json({ ...s.snapshot(), resumed: Boolean(resume), previous_turn_lost: s.previousTurnLost, watch_pane: watchPane, watch_error: watchError });
         } finally {
             starting.delete(promise);
         }
@@ -234,6 +245,17 @@ export async function runServer(profile: AgentProfile): Promise<void> {
         if (sessions.get(name) === s) sessions.delete(name);
         log(`stopped ${name}`);
         return json({ name, stopped: true, session_id: s.sessionId, exit_reason: s.exitReason ?? null });
+    }));
+
+    server.registerTool("watch", {
+        description: "Open a tmux pane that shows the sub agent's activity (read only). Closing the pane does not affect the sub agent.",
+        inputSchema: {
+            name: nameSchema,
+            tmux_target: z.string().regex(/^[^-]/).optional().describe("tmux pane to split (default: the pane running the main agent)"),
+        },
+    }, guard(async ({ name, tmux_target }) => {
+        const { events } = sessionPaths(sandbox(), name);
+        return json({ name, watch_pane: await openWatchPane(events, splitArgs, tmux_target) });
     }));
 
     // ホスト側のセッションの終了（stdin が閉じる）やシグナルで、サブエージェントも止める

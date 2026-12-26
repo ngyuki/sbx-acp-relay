@@ -32,10 +32,12 @@ function sandboxProcs(): string[] {
 }
 
 async function connect() {
+    // 確認のたびに watch のペインが開かないようにする
+    const { TMUX: _tmux, ...env } = process.env as Record<string, string>;
     const transport = new StdioClientTransport({
         command: process.execPath,
         args: [fileURLToPath(new URL("../src/main.ts", import.meta.url)), "--agent", agent],
-        env: { ...(process.env as Record<string, string>), SBX_ACP_RELAY_SANDBOX: sandbox, SBX_ACP_RELAY_MODEL: model },
+        env: { ...env, SBX_ACP_RELAY_SANDBOX: sandbox, SBX_ACP_RELAY_MODEL: model },
         stderr: "inherit",
     });
     const client = new Client({ name: "smoke", version: "0.0.0" });
