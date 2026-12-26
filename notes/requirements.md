@@ -1,66 +1,71 @@
 # 要件
 
-この PoC が満たすべき要件と制約です。依頼の原文は [plan.md](plan.md) にあります。
+このプロジェクトが満たすべき要件と制約です。実装や変更の前に読み、変更後もすべてを満たしているかを確かめます。要件そのものを変える必要があるときは、実装する前にユーザーに確認します。
+
+検証（PoC）の依頼の原文は [plan.md](plan.md)、検証の結果は [verification.md](verification.md) にあります。
 
 ## 背景と目的
 
-Docker Sandboxes（`sbx`）の中の Claude Code を、ホスト側の Claude Code（メインエージェント）から操作したいと考えています。
+Docker Sandboxes（`sbx`）を利用して、AI エージェントの実行環境を隔離しています。
 
-似たことは、別の方式ですでに実装しています。
+ホスト側のコーディングエージェント（メインエージェント）から、sbx 内で動く同じ種類のエージェントを、サブエージェントのように扱いたいと考えています。作業を任せるだけでなく、追加指示、質問、回答、レビュー、議論など、複数ターンにわたる継続的な対話を実現することが目的です。
 
-- [sbx-claude-relay](https://github.com/ngyuki/sbx-claude-relay)：ホストの stdio MCP サーバーが Agent SDK で、`sbx exec -i` の先のサンドボックス内の claude を stream-json で動かす方式
-
-今回は、それとは違う「ACP（Agent Client Protocol）を使う方式」を検証します。サンドボックス内で `claude-agent-acp` を ACP エージェントとして動かし、ホスト側に ACP クライアントを置きます。
-
-まず検証（PoC）を行い、結果を記録します。見込みがあれば設計をまとめます。本実装はまだしません。
+[sbx-claude-relay](https://github.com/ngyuki/sbx-claude-relay) は、同じことを Claude Agent SDK で実装したもので、Claude Code 専用です。このプロジェクトは ACP（Agent Client Protocol）を使い、Codex でも使えるようにします。
 
 ## 想定する構成
 
 ```text
 Host
-  Claude Code (Main Agent)
+  Main Agent (Claude Code / Codex)
       | MCP (stdio)
       v
-  MCP server (ACP client, Node + TypeScript)
-      | sbx exec -i <sandbox> claude-agent-acp
-      | (ACP / JSON-RPC over stdin / stdout)
+  sbx-acp-relay (MCP server / ACP client)
+      | sbx exec -i (stdin / stdout)
       v
   Docker Sandbox (sbx)
-    claude-agent-acp -> Claude Code
+    ACP adapter -> Sub Agent (Claude Code / Codex)
 ```
 
-- ホストの Claude Code は ACP のクライアントではないので、間に「ACP クライアントになる stdio の MCP サーバー」を置きます
-- ACP はクライアントから話しかける方式で、エージェントが自分からホストにメッセージを送ることはできません
+- 使う組み合わせは、Claude Code から Claude Code、Codex から Codex の 2 つです
+- 1 つの MCP サーバーが扱うエージェントは 1 種類です
+- サンドボックスには、ACP アダプターの kit（`sbx/claude-acp` か `sbx/codex-acp`）が入っていることを前提とします
 
-## 検証したいこと
+## 機能要件
 
-1. `sbx exec -i` から `claude-agent-acp` を起動し、`initialize` → `session/new` → `session/prompt` でターンが完了すること
-2. 同じセッションに続けてプロンプトを送り、会話の文脈が保たれること
-3. `session/update` の通知で、途中経過（テキスト、ツールの実行）を受け取れること
-4. `session/cancel` で実行中のターンを止められること
-5. `session/request_permission` がホストに届き、許可と拒否を返せること
-6. プロセスを止めて起動し直し、`session/load`（対応していれば）で会話を再開できること
-7. stdin を閉じたとき、またホスト側のプロセスが強制終了したとき、サンドボックス内にプロセスが残るか
-8. 1 ターンにかかる時間（sbx-claude-relay の検証結果と比べる）
+- メインエージェントからサブエージェントに指示を送信できること
+- サブエージェントの回答をメインエージェントが取得できること
+- 同じサブエージェントに対して複数回の指示を送信でき、会話の文脈が維持されること
+- 指示のたびにサブエージェントのプロセスを起動・終了しないこと
+- 実行中のターンを中断でき、そのあとも会話を続けられること
+- サブエージェントを止めたあとに、会話を再開できること
+- メインエージェントが長いターンを待つ間に、別の作業をできること
+- 人間が手動でメッセージを仲介する必要がないこと
+- サブエージェントの動きを、人が tmux のペインで見られること
+- sbx の標準の認証方式を利用できること
 
 ## 運用上の要件
 
-- サンドボックスは、このリポジトリの `sbxenv.claude.yaml` と `sbxenv.codex.yaml` で定義します
-    - サンドボックス名は `sbx-acp-relay-claude`（Codex 用は `sbx-acp-relay-codex`）です
-    - `sbx env create sbxenv.claude.yaml` のように PATH を明示して作ります（`~/.sbxenv.yaml` に依存しません）
+- 1 つのサブエージェントは、それを起動したホスト側のセッション専用とします
+- ホスト側のセッションが終われば、サブエージェントも止まって構いません。再開するときは会話履歴から復元できれば十分です
+- 対象のプロジェクトにあるサンドボックスの定義は `sbxenv.yaml` だけとします。`~/.sbxenv.yaml` の内容には依存しません
+- このリポジトリでは、検証のために 2 つのサンドボックスを使い分けます
+    - `sbxenv.claude.yaml` で `sbx-acp-relay-claude`、`sbxenv.codex.yaml` で `sbx-acp-relay-codex` を定義します
     - ワークスペースは `workspace/` サブディレクトリだけをマウントし、ホストで実行するコードをサンドボックスから書き換えられないようにします
-    - サンドボックスの作成・削除・作り直しはユーザーが行います
-- 検証の計画は、実行する前にユーザーの承認を得ます
-- API の利用料がかかる検証（エージェントにプロンプトを送るもの）は、実行前にユーザーの了承を得ます
+- サンドボックスの作成・削除・作り直しはユーザーが行います
+- API の利用料がかかる検証は、実行前にユーザーの了承を得ます
 - 検証のあとは、ホストとサンドボックスの両方でプロセスが残っていないことを確かめます
 
 ## セキュリティ上の制約
 
-- ホスト側の ACP クライアントは、`fs/*`（ファイルの読み書き）と `terminal/*`（コマンドの実行）の capability を提供しない
-    - 提供すると、サンドボックスからホストのファイルやコマンドに触れられるようになる
-    - `initialize` で何を宣言したかを記録し、エージェントから呼ばれた場合はエラーを返すことも確かめる
 - sbx 内からホスト上の任意のコマンドを実行できる仕組みを提供しない
+- ホスト側の ACP クライアントは、`fs/*`（ファイルの読み書き）と `terminal/*`（コマンドの実行）の capability を提供しない
 - ホスト側の認証情報、環境変数、セッション履歴をサンドボックスに渡さない
 - ポートの公開、ソケットのマウント、sbx のネットワーク制限の緩和はしない
-- エージェントの出力は信頼できないデータとして扱い、ホストのシェルコマンドとして実行しない
+- 既存の権限設定を無断で緩和しない
+- サブエージェントの出力は信頼できないデータとして扱い、ホストのシェルコマンドとして実行しない
 - 認証情報やトークンをログに出力しない
+
+## 対象外
+
+- Claude Code と Codex 以外のエージェントへの対応
+- Claude Code から Codex、Codex から Claude Code のように、違う種類を組み合わせて使うこと
