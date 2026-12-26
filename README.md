@@ -56,7 +56,7 @@ Register it in your project's `.mcp.json`.
     "sbx-acp-relay": {
       "type": "stdio",
       "command": "node",
-      "args": ["/path/to/sbx-acp-relay.js", "--agent", "claude"]
+      "args": ["/path/to/sbx-acp-relay.js", "--agent=claude"]
     }
   }
 }
@@ -69,7 +69,7 @@ Register it in `~/.codex/config.toml` or in your project's `.codex/config.toml`.
 ```toml
 [mcp_servers.sbx-acp-relay]
 command = "node"
-args = ["/path/to/sbx-acp-relay.js", "--agent", "codex"]
+args = ["/path/to/sbx-acp-relay.js", "--agent=codex"]
 env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 ```
 
@@ -115,10 +115,10 @@ Use command line arguments or environment variables. If both are given, the comm
 | `--max-wait-seconds` | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | Upper limit in seconds for how long `send` and `wait` wait. The default is 240                                                              |
 | `--watch-tmux-args`  | `SBX_ACP_RELAY_WATCH_TMUX_ARGS`  | Options for the `tmux split-window` that opens the `watch` pane. The default is `-d -v -l 30% -b`. If empty, `start` does not open the pane |
 
-The value of `--watch-tmux-args` starts with `-`, so join it with `=`.
+You can write arguments as either `--agent=claude` or `--agent claude`. The exception is `--watch-tmux-args`: its value starts with `-`, so join it with `=`.
 
 ```json
-"args": ["/path/to/sbx-acp-relay.js", "--agent", "claude", "--watch-tmux-args=-d -h -l 40%"]
+"args": ["/path/to/sbx-acp-relay.js", "--agent=claude", "--watch-tmux-args=-d -h -l 40%"]
 ```
 
 `sbxenv.yaml` is searched for from the startup directory (the project directory in Claude Code) up through its parents. Its `name` is used if present. Otherwise the name is `<agent>-<directory name>`, the same as `sbx env create` uses.

@@ -56,7 +56,7 @@ npm run bundle
     "sbx-acp-relay": {
       "type": "stdio",
       "command": "node",
-      "args": ["/path/to/sbx-acp-relay.js", "--agent", "claude"]
+      "args": ["/path/to/sbx-acp-relay.js", "--agent=claude"]
     }
   }
 }
@@ -69,7 +69,7 @@ npm run bundle
 ```toml
 [mcp_servers.sbx-acp-relay]
 command = "node"
-args = ["/path/to/sbx-acp-relay.js", "--agent", "codex"]
+args = ["/path/to/sbx-acp-relay.js", "--agent=codex"]
 env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 ```
 
@@ -115,10 +115,10 @@ npm run skill:copy -- ~/.agents/skills      # Codex
 | `--max-wait-seconds` | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（秒）。既定は 240                                                                    |
 | `--watch-tmux-args`  | `SBX_ACP_RELAY_WATCH_TMUX_ARGS`  | `watch` のペインを開く `tmux split-window` のオプション。既定は `-d -v -l 30% -b`。空文字なら `start` のときに開かない |
 
-`--watch-tmux-args` の値は `-` で始まるので、`=` でつなげて書きます。
+引数は `--agent=claude` と `--agent claude` のどちらの書き方もできます。ただし `--watch-tmux-args` は、値が `-` で始まるので `=` でつなげて書きます。
 
 ```json
-"args": ["/path/to/sbx-acp-relay.js", "--agent", "claude", "--watch-tmux-args=-d -h -l 40%"]
+"args": ["/path/to/sbx-acp-relay.js", "--agent=claude", "--watch-tmux-args=-d -h -l 40%"]
 ```
 
 `sbxenv.yaml` は、起動したディレクトリ（Claude Code ではプロジェクトのディレクトリ）から親にさかのぼって探します。`name` があればそれを使い、無ければ `sbx env create` と同じ `<agent>-<ディレクトリ名>` を使います。
