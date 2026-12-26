@@ -18,6 +18,21 @@ Host
 
 - All communication goes through the stdin and stdout of `sbx exec`. No ports are published and no sockets are mounted
 
+## Differences from sbx-claude-relay
+
+[sbx-claude-relay](https://github.com/ngyuki/sbx-claude-relay) is an MCP server that does the same thing in a different way. If you only use Claude Code, the two can do almost the same things.
+
+|                               | sbx-acp-relay                                   | sbx-claude-relay                                                         |
+|-------------------------------|-------------------------------------------------|--------------------------------------------------------------------------|
+| Agent inside the sandbox      | Claude Code, Codex                              | Claude Code                                                              |
+| Built on                      | ACP                                             | Claude Agent SDK                                                         |
+| Required in the sandbox       | ACP adapter kit                                 | Nothing extra                                                            |
+| When the MCP server is killed | The running turn is cut off and its result lost | The turn runs to its end, and the result may be available after resuming |
+| Restricting sub agent tools   | Not supported                                   | `SBX_RELAY_DENY_TOOLS`                                                   |
+
+- To use Codex, choose sbx-acp-relay
+- If you only use Claude Code and do not want to add a kit, or want work to go on when the host side goes down, sbx-claude-relay is a better fit
+
 ## Installation
 
 Node.js 22.18 or later is required. With [mise](https://mise.jdx.dev/), you can install it from the GitHub release.

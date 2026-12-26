@@ -18,6 +18,21 @@ Host
 
 - 通信は `sbx exec` の stdin と stdout だけで行います。ポートの公開やソケットのマウントはしません
 
+## sbx-claude-relay との違い
+
+[sbx-claude-relay](https://github.com/ngyuki/sbx-claude-relay) は、同じことを別の方式で行う MCP サーバーです。Claude Code だけを使うなら、できることはほぼ同じです。
+
+|                                    | sbx-acp-relay                              | sbx-claude-relay                                         |
+|------------------------------------|--------------------------------------------|----------------------------------------------------------|
+| サンドボックスの中のエージェント   | Claude Code、Codex                         | Claude Code                                              |
+| 方式                               | ACP                                        | Claude Agent SDK                                         |
+| サンドボックスに必要なもの         | ACP アダプターの kit                       | 追加は不要                                               |
+| MCP サーバーが強制終了したとき     | 実行中のターンは打ち切られ、結果は残らない | ターンは最後まで進み、再開後に結果を取り出せることがある |
+| サブエージェントのツールを制限する | できない                                   | `SBX_RELAY_DENY_TOOLS` で指定できる                      |
+
+- Codex を使うなら sbx-acp-relay を選びます
+- Claude Code だけを使い、kit を足したくないときや、ホスト側が落ちても作業を続けさせたいときは、sbx-claude-relay が向いています
+
 ## インストール
 
 Node.js 22.18 以上が必要です。[mise](https://mise.jdx.dev/) を使うと、GitHub のリリースからインストールできます。
