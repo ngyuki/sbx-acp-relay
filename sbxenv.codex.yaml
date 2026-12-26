@@ -1,7 +1,7 @@
 schemaVersion: "1"
 name: sbx-acp-relay-codex
 
-# codex-acp の実測用。claude 用の sbxenv.yaml とは別のサンドボックスにする（例: sbx env create sbxenv.codex.yaml）
+# codex-acp の実測用。claude 用の sbxenv.claude.yaml とは別のサンドボックスにする（例: sbx env create sbxenv.codex.yaml）
 agent: codex
 
 # codex-acp（ACP アダプター）を入れる mixin。再現性のためタグを固定する

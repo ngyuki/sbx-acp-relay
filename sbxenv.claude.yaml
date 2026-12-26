@@ -1,7 +1,7 @@
 schemaVersion: "1"
 name: sbx-acp-relay-claude
 
-# この検証は ~/.sbxenv.yaml に依存しない。PATH を明示して実行すること（例: sbx env create .）
+# この検証は ~/.sbxenv.yaml に依存しない。PATH を明示して実行すること（例: sbx env create sbxenv.claude.yaml）
 agent: claude
 
 # claude-agent-acp（ACP アダプター）を入れる mixin。再現性のためタグを固定する

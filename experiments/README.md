@@ -2,7 +2,7 @@
 
 [notes/verification.md](../notes/verification.md) の各章の根拠になった検証スクリプト。再検証するときに使う。
 
-- サンドボックスは、リポジトリのルートで `sbx env create .` を実行して作る（作成、削除、作り直しはユーザーが行う）
+- サンドボックスは、リポジトリのルートで `sbx env create sbxenv.claude.yaml` を実行して作る（作成、削除、作り直しはユーザーが行う）
 - 検証するエージェントは環境変数 `ACP_AGENT` で選ぶ（`claude` か `codex`。既定は `claude`）
     - `codex` での結果は verification.md の 11 章にまとめている
     - `codex` のサンドボックスは `sbx env create sbxenv.codex.yaml` で作る。モデルは `ACP_MODEL` で指定できる（既定はエージェントの既定のモデル）

@@ -45,9 +45,9 @@ Host
 
 ## 運用上の要件
 
-- サンドボックスは、このリポジトリの `sbxenv.yaml` で定義します
+- サンドボックスは、このリポジトリの `sbxenv.claude.yaml` と `sbxenv.codex.yaml` で定義します
     - サンドボックス名は `sbx-acp-relay-claude`（Codex 用は `sbx-acp-relay-codex`）です
-    - `sbx env create .` のように PATH を明示して作ります（`~/.sbxenv.yaml` に依存しません）
+    - `sbx env create sbxenv.claude.yaml` のように PATH を明示して作ります（`~/.sbxenv.yaml` に依存しません）
     - ワークスペースは `workspace/` サブディレクトリだけをマウントし、ホストで実行するコードをサンドボックスから書き換えられないようにします
     - サンドボックスの作成・削除・作り直しはユーザーが行います
 - 検証の計画は、実行する前にユーザーの承認を得ます

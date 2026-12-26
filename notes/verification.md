@@ -5,7 +5,7 @@ sbx 内で `claude-agent-acp` を ACP エージェントとして動かし、ホ
 - 数値と挙動は、検証日と「環境」の節に書いたバージョンでのものです
 - 再検証には `experiments/` のスクリプトを使います（スクリプトと章の対応は `experiments/README.md`）
 - 新しく実測したことは、章を追加して記録します
-- プロジェクト名は検証のあとに `sbx-acp-relay` に変えました。1〜11 章のサンドボックス名（`sbx-claude-acp`、`sbx-codex-acp`）は、検証したときの名前です
+- プロジェクト名は検証のあとに `sbx-acp-relay` に変えました。1〜11 章のサンドボックス名（`sbx-claude-acp`、`sbx-codex-acp`）は、検証したときの名前です。`sbxenv.yaml` も `sbxenv.claude.yaml` に変えたので、今は `sbx env create sbxenv.claude.yaml` で作ります
 
 検証日：2026-12-24
 
