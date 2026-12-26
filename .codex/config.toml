@@ -1,0 +1,9 @@
+# Codex への登録。プロジェクトを trusted にすると読み込まれる。リポジトリのルートで codex を起動すること
+[mcp_servers.sbx-acp-relay]
+command = "node"
+args = ["src/main.ts", "--agent", "codex"]
+# watch で使う tmux の情報と、作業ファイルの場所。Codex は既定では引き継がない
+env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
+
+[mcp_servers.sbx-acp-relay.env]
+SBX_ACP_RELAY_SANDBOX = "sbx-acp-relay-codex"

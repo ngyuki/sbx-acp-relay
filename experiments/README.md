@@ -11,6 +11,7 @@
 - Node の型ストリップで `.ts` を直接実行する（例：`node experiments/probe.ts`）
 - 送受信した JSON-RPC は `$XDG_RUNTIME_DIR/sbx-acp-relay/*.jsonl` に記録する（認証まわりの中身は伏せる）。ホストを再起動すると消える
 - エージェントにプロンプトを送るスクリプトは API の利用料がかかる
+- `mcp-poc/` は検証の記録。`.mcp.json` には本実装を登録しているので、使うときは `--mcp-config` で別に指定する
 - モデルは `configOptions` のエイリアス（`sonnet` など）で指定する。`claude-sonnet-5-5` のような ID は受け付けられない
 - 実行したあとは、ホストとサンドボックスの両方でプロセスが残っていないことを確かめる
 

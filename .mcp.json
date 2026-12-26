@@ -1,9 +1,13 @@
 {
   "mcpServers": {
-    "sbx-acp-relay-poc": {
+    "sbx-acp-relay": {
       "type": "stdio",
       "command": "node",
-      "args": ["${CLAUDE_PROJECT_DIR:-.}/experiments/mcp-poc/server.ts"]
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/src/main.ts", "--agent", "claude"],
+      "env": {
+        "SBX_ACP_RELAY_SANDBOX": "sbx-acp-relay-claude",
+        "SBX_ACP_RELAY_MODEL": "sonnet"
+      }
     }
   }
 }
