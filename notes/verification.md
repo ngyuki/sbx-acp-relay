@@ -349,7 +349,7 @@ ACP クライアントになる最小の stdio MCP サーバーを作り、`.mcp
 
 ### ホストの Claude Code と Codex からの呼び出し
 
-`claude -p`（2.1.358）と `codex exec`（0.164.0）から、`start`、`send` 2 回、`stop` を呼び、どちらも成功しました。対話モードでは試していません。
+`claude -p`（2.1.358）と `codex exec`（0.164.0）から、`start`、`send` 2 回、`stop` を呼び、どちらも成功しました。対話モードの Codex でも、サブエージェントへの依頼と、`start` のときに tmux のペインが開くことを利用者が確かめました。対話モードの Claude Code では、まだ確かめていません。
 
 Codex で分かったことは以下のとおりです。
 
