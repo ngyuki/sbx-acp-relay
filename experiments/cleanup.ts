@@ -101,7 +101,7 @@ const cases: Record<string, () => Promise<void>> = {
     // (d) run_in_background のタスク（sleep 90）がある状態で stdin を閉じる
     async background() {
         const { c, sessionId } = await startSession("background");
-        const r = await c.prompt(sessionId, "Bash ツールの run_in_background を使って `sleep 90` をバックグラウンドで起動してください。起動したら完了を待たずに「起動しました」とだけ答えてください。");
+        const r = await c.prompt(sessionId, PROFILE.backgroundPrompt);
         console.log(`  turn: ${r.response.stopReason}`);
         await sleep(2000);
         console.log(`  before close: ${snapshot().join(" ")}`);

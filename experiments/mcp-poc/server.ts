@@ -1,4 +1,4 @@
-// ホストの Claude Code から、sbx 内の claude を ACP で操作するための最小の stdio MCP サーバー（PoC）。
+// ホストの Claude Code から、sbx 内の claude か codex（ACP_AGENT で選ぶ）を ACP で操作するための最小の stdio MCP サーバー（PoC）。
 // サブエージェントは 1 つだけ持つ。send でプロンプトを送ると API の利用料がかかる。
 //
 // stdout は MCP の通信に使うため、ログはすべて stderr に出す
@@ -9,7 +9,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import * as acp from "@agentclientprotocol/sdk";
 import { z } from "zod";
-import { SbxAcp, WORKSPACE, sandboxName, sanitize } from "../lib/acp.ts";
+import { AGENT, SbxAcp, WORKSPACE, sandboxName, sanitize } from "../lib/acp.ts";
 
 // 無応答の MCP 呼び出しは stdio では 30 分で打ち切られるので、それより十分短くする
 const MAX_WAIT_SECONDS = 600;
@@ -167,7 +167,7 @@ const waitSeconds = z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT
 const server = new McpServer({ name: "sbx-claude-acp-poc", version: "0.0.0" });
 
 server.registerTool("start", {
-    description: `Start the Claude Code sub agent inside the Docker Sandbox "${sandboxName()}" over ACP. It keeps its conversation context until stop is called. Pass resume_session_id to continue a previous conversation.`,
+    description: `Start the ${AGENT} sub agent inside the Docker Sandbox "${sandboxName()}" over ACP. It keeps its conversation context until stop is called. Pass resume_session_id to continue a previous conversation.`,
     inputSchema: { resume_session_id: z.string().optional().describe("Session id to resume") },
 }, async ({ resume_session_id }) => {
     if (starting || (session && !session.exited)) return error("sub agent is already running; call stop first");

@@ -31,6 +31,8 @@ export interface AgentProfile {
     askMode: string;
     // サンドボックス内の本体のプロセス
     process: RegExp;
+    // バックグラウンドで sleep 90 を起動させる指示（cleanup.ts）
+    backgroundPrompt: string;
 }
 
 const PROFILES: Record<string, AgentProfile> = {
@@ -43,6 +45,7 @@ const PROFILES: Record<string, AgentProfile> = {
         model: "sonnet",
         askMode: "default",
         process: /\/claude --output-format/,
+        backgroundPrompt: "Bash ツールの run_in_background を使って `sleep 90` をバックグラウンドで起動してください。起動したら完了を待たずに「起動しました」とだけ答えてください。",
     },
     codex: {
         sandbox: "sbx-codex-acp",
@@ -52,6 +55,7 @@ const PROFILES: Record<string, AgentProfile> = {
         model: process.env.ACP_MODEL ?? "",
         askMode: "read-only",
         process: /codex\S* .*app-server/,
+        backgroundPrompt: "シェルのツールで `sleep 90` を起動し、終了を待たずにバックグラウンドのターミナルとして動かしたままにしてください。nohup や & は使わないでください。起動したら「起動しました」とだけ答えてください。",
     },
 };
 
