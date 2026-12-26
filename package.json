@@ -1,6 +1,6 @@
 {
-  "name": "sbx-acp-relay",
-  "version": "0.0.0",
+  "name": "@ngyuki/sbx-acp-relay",
+  "version": "0.0.1",
   "private": true,
   "type": "module",
   "description": "MCP server that drives Claude Code or Codex inside a Docker Sandbox (sbx) as a persistent sub agent over ACP",
@@ -20,9 +20,31 @@
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "node --test 'tests/*.test.ts'",
-    "bundle": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --define:SBX_ACP_RELAY_VERSION=\\\"$npm_package_version\\\" --outfile=dist/sbx-acp-relay.js",
+    "bundle": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --define:SBX_ACP_RELAY_VERSION=\\\"$npm_package_version\\\" --outfile=dist/sbx-acp-relay.js --metafile=dist/meta.json && node scripts/third-party-licenses.ts dist/meta.json dist/THIRD_PARTY_LICENSES",
     "test:bundle": "npm run bundle && SERVER_SCRIPT=dist/sbx-acp-relay.js node --test tests/server.test.ts",
     "skill:link": "f() { d=\"${1:-$HOME/.claude/skills}/sbx-acp-relay\"; if [ -e \"$d\" ] && [ ! -L \"$d\" ]; then echo \"$d exists and is not a symlink; remove it first\" >&2; exit 1; fi; mkdir -p \"$(dirname \"$d\")\" && ln -sfn \"$PWD/skills/sbx-acp-relay\" \"$d\" && ls -l \"$d\"; }; f",
     "skill:copy": "f() { d=\"${1:-$HOME/.claude/skills}/sbx-acp-relay\"; if [ -L \"$d\" ]; then rm \"$d\"; fi; mkdir -p \"$d\" && cp -R \"$PWD/skills/sbx-acp-relay/.\" \"$d\" && ls -l \"$d\"; }; f"
-  }
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/ngyuki/sbx-acp-relay",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ngyuki/sbx-acp-relay.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ngyuki/sbx-acp-relay/issues"
+  },
+  "author": {
+    "name": "Toshiyuki Goto",
+    "url": "https://github.com/ngyuki/"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "acp",
+    "claude-code",
+    "codex",
+    "docker-sandbox",
+    "sbx"
+  ]
 }

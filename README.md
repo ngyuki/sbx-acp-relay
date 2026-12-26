@@ -18,45 +18,66 @@ Host
 
 - All communication goes through the stdin and stdout of `sbx exec`. No ports are published and no sockets are mounted
 
-## Requirements
+## Installation
 
-- `sbx`
-- Node.js 22.18 or later
-- A sandbox that has the ACP adapter kit and can log in to the agent
+Node.js 22.18 or later is required. With [mise](https://mise.jdx.dev/), you can install it from the GitHub release.
 
-Create the sandbox with the kit listed in your project's `sbxenv.yaml`.
+```sh
+mise use -g github:ngyuki/sbx-acp-relay
+```
+
+To install it manually, download `sbx-acp-relay-<tag>.tar.gz` from the [releases page](https://github.com/ngyuki/sbx-acp-relay/releases), extract it, and put the `sbx-acp-relay` inside it in a directory on your `PATH`.
+
+```sh
+tar -xzf sbx-acp-relay-v0.0.1.tar.gz -C ~/.local/bin sbx-acp-relay
+```
+
+Either way installs the `sbx-acp-relay` command, a single JavaScript file that runs with the `node` on `PATH`. The file bundles the dependencies. The bundled third-party code is subject to its own licenses, which are included in `THIRD_PARTY_LICENSES` in the archive.
+
+## Creating the sandbox
+
+Put an `sbxenv.yaml` in the repository where you want to run the sub agent, and run the following command at the root of that repository.
+
+```sh
+sbx env create
+```
+
+An example `sbxenv.yaml`:
 
 ```yaml
 schemaVersion: "1"
 agent: claude                                # codex for Codex
 kits:
   - docker.io/sbx/claude-acp:0.119.2         # docker.io/sbx/codex-acp:2.18.0 for Codex
+workspace: ${{ env.projectDir }}
+additionalWorkspaces:
+  # Mount what the host runs on top of the workspace as read-only
+  - path: ${{ env.projectDir }}/.mcp.json
+    readOnly: true
+  - path: ${{ env.projectDir }}/.claude
+    readOnly: true
+  - path: ${{ env.projectDir }}/.git/hooks
+    readOnly: true
 ```
 
-```sh
-sbx env create
-```
+- `kits` lists the kit of the ACP adapter used to talk to the sub agent
+- Log in to the agent inside the sandbox once beforehand
+- The paths listed under `additionalWorkspaces` must exist on the host. Remove the ones your repository does not have, and add `.codex` for Codex
+- Always keep `sbx-acp-relay` itself outside the mounts. The host runs it directly, so it must not be in a place the sub agent can modify. When installed with mise, it is placed in mise's install directory
 
-## Installation
-
-```sh
-npm ci
-npm run bundle
-```
-
-This creates `dist/sbx-acp-relay.js`, a single file that includes its dependencies. You can put it anywhere.
+## Registration
 
 ### Claude Code
 
-Register it in your project's `.mcp.json`.
+Register it in `.mcp.json` of the repository where you want to use the sub agent.
 
 ```json
 {
   "mcpServers": {
     "sbx-acp-relay": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/sbx-acp-relay.js", "--agent=claude"]
+      "command": "sbx-acp-relay",
+      "args": ["--agent=claude"]
     }
   }
 }
@@ -64,12 +85,12 @@ Register it in your project's `.mcp.json`.
 
 ### Codex
 
-Register it in `~/.codex/config.toml` or in your project's `.codex/config.toml`. Codex loads the project file only if you trust the project.
+Register it in `~/.codex/config.toml` or in `.codex/config.toml` of the repository. Codex loads the repository file only if you trust the project.
 
 ```toml
 [mcp_servers.sbx-acp-relay]
-command = "node"
-args = ["/path/to/sbx-acp-relay.js", "--agent=codex"]
+command = "sbx-acp-relay"
+args = ["--agent=codex"]
 env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 ```
 
@@ -77,31 +98,7 @@ env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 - Codex asks for approval before it calls MCP tools. Calls fail in `codex exec`, where there is nobody to ask
 - To skip the approval, add `default_tools_approval_mode = "approve"`. Work that changes workspace files can then start without confirmation
 
-### Skill
-
-The skill teaches the main agent how to use the tools. It is written in Japanese.
-
-```sh
-npm run skill:copy                          # Claude Code (~/.claude/skills)
-npm run skill:copy -- ~/.agents/skills      # Codex
-```
-
-Run it again to overwrite the copy after the skill is updated. To try out the skill while editing it, use `skill:link` instead of `skill:copy`. It creates a symbolic link instead of a copy.
-
-## Tools
-
-| Tool     | Purpose                                                                                |
-|----------|----------------------------------------------------------------------------------------|
-| `start`  | Start a sub agent. Use `resume_last` or `resume_session_id` to continue a conversation |
-| `send`   | Send a message and wait up to `wait_seconds` for the result                            |
-| `wait`   | Wait for a turn to finish                                                              |
-| `cancel` | Cancel the running turn. The conversation can continue                                 |
-| `status` | Show the current state                                                                 |
-| `stop`   | Stop the sub agent                                                                     |
-| `watch`  | Open a tmux pane that shows the sub agent's activity                                   |
-
-- Use different `name` values to run several sub agents in parallel
-- Inside tmux, `start` also opens the `watch` pane. Set `SBX_ACP_RELAY_WATCH_TMUX_ARGS` to an empty string to keep it closed
+In both cases, the agent must find the `sbx-acp-relay` command on its `PATH`. When installed with mise, start the agent from a shell where mise is activated, or add mise's shims directory to `PATH`.
 
 ## Configuration
 
@@ -118,12 +115,39 @@ Use command line arguments or environment variables. If both are given, the comm
 You can write arguments as either `--agent=claude` or `--agent claude`. The exception is `--watch-tmux-args`: its value starts with `-`, so join it with `=`.
 
 ```json
-"args": ["/path/to/sbx-acp-relay.js", "--agent=claude", "--watch-tmux-args=-d -h -l 40%"]
+"args": ["--agent=claude", "--watch-tmux-args=-d -h -l 40%"]
 ```
 
 `sbxenv.yaml` is searched for from the startup directory (the project directory in Claude Code) up through its parents. Its `name` is used if present. Otherwise the name is `<agent>-<directory name>`, the same as `sbx env create` uses.
 
 If you raise the maximum wait, keep it below the tool timeout of the MCP client (`tool_timeout_sec` in Codex).
+
+## Skill
+
+A skill (`skills/sbx-acp-relay/SKILL.md`, in Japanese) is provided so that the main agent uses the MCP tools correctly. It covers how to wait, how to handle results, what to do on errors, and so on.
+
+The skill can be installed with `npx skills` or `gh skill`.
+
+```sh
+npx skills add ngyuki/sbx-acp-relay -g
+# or
+gh skill install ngyuki/sbx-acp-relay --all --scope user --agent claude-code   # --agent codex for Codex
+```
+
+## Tools
+
+| Tool     | Purpose                                                                                |
+|----------|----------------------------------------------------------------------------------------|
+| `start`  | Start a sub agent. Use `resume_last` or `resume_session_id` to continue a conversation |
+| `send`   | Send a message and wait up to `wait_seconds` for the result                            |
+| `wait`   | Wait for a turn to finish                                                              |
+| `cancel` | Cancel the running turn. The conversation can continue                                 |
+| `status` | Show the current state                                                                 |
+| `stop`   | Stop the sub agent                                                                     |
+| `watch`  | Open a tmux pane that shows the sub agent's activity                                   |
+
+- Use different `name` values to run several sub agents in parallel
+- Inside tmux, `start` also opens the `watch` pane. Set `SBX_ACP_RELAY_WATCH_TMUX_ARGS` to an empty string to keep it closed
 
 ## Limitations
 
@@ -139,11 +163,37 @@ If you raise the maximum wait, keep it below the tool timeout of the MCP client 
 
 ## Development
 
+This repository also has sandbox definitions (`sbxenv.claude.yaml` and `sbxenv.codex.yaml`, mounting only `workspace/`) and MCP server registrations (`.mcp.json` and `.codex/config.toml`). Run the following at the repository root, and Claude Code and Codex can use it in this directory.
+
+```sh
+npm ci
+sbx env create sbxenv.claude.yaml
+sbx env create sbxenv.codex.yaml
+```
+
+During development, `src/*.ts` runs directly with Node's type stripping. `npm run bundle` bundles everything, dependencies included, into one file (`dist/sbx-acp-relay.js`).
+
+To try out the skill while editing it, `npm run skill:link` creates a symbolic link in `~/.claude/skills`. `npm run skill:copy` copies the skill instead of linking. For Codex, pass the destination to either command, for example `npm run skill:link -- ~/.agents/skills`.
+
+### Tests
+
 ```sh
 npm run typecheck
 npm test                         # does not use a sandbox or an API
 npm run test:bundle              # checks the bundled file
-node tests/smoke.ts claude       # checks with a real sandbox (API charges apply)
 ```
+
+GitHub Actions also runs the same checks on every push.
+
+`tests/smoke.ts` runs a sub agent in a real sandbox. It incurs API usage costs. It needs sbx, so it cannot run on GitHub Actions; run it locally.
+
+```sh
+node tests/smoke.ts claude
+node tests/smoke.ts codex
+```
+
+### Release
+
+Bump `version` in `package.json`, commit it, and push a tag for the same version (for example `v0.0.2`). GitHub Actions then attaches `sbx-acp-relay-<tag>.tar.gz` to the release. The archive contains the bundled file as the `sbx-acp-relay` command, `LICENSE`, and `THIRD_PARTY_LICENSES`. It fails if the tag and `version` differ.
 
 See [notes/design.md](notes/design.md) for the design and [notes/verification.md](notes/verification.md) for the test results (both in Japanese).

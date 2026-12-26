@@ -1,0 +1,36 @@
+# サンドボックスと API を使わない範囲の確認（型チェック、偽のエージェントを使うテスト、バンドル）
+# サブエージェントを動かすスモークテスト（tests/smoke.ts）は sbx と API が要るので、手元で実行する
+name: test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["22", "24"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run bundle
+      # バンドルは、リリースと同じく拡張子なしの名前で、ほかのファイルが無いところでも動くことを確かめる
+      - name: Test the bundle
+        run: |
+          dir=$(mktemp -d)
+          cp dist/sbx-acp-relay.js "$dir/sbx-acp-relay"
+          SERVER_SCRIPT="$dir/sbx-acp-relay" node --test tests/server.test.ts

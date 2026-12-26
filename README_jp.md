@@ -18,45 +18,66 @@ Host
 
 - 通信は `sbx exec` の stdin と stdout だけで行います。ポートの公開やソケットのマウントはしません
 
-## 必要なもの
+## インストール
 
-- `sbx`
-- Node.js 22.18 以上
-- ACP アダプターの kit が入り、エージェントにログインできるサンドボックス
+Node.js 22.18 以上が必要です。[mise](https://mise.jdx.dev/) を使うと、GitHub のリリースからインストールできます。
 
-サンドボックスは、プロジェクトの `sbxenv.yaml` で kit を指定して作ります。
+```sh
+mise use -g github:ngyuki/sbx-acp-relay
+```
+
+手動でインストールするときは、[リリースのページ](https://github.com/ngyuki/sbx-acp-relay/releases)から `sbx-acp-relay-<タグ>.tar.gz` をダウンロードして展開し、中の `sbx-acp-relay` を `PATH` の通ったディレクトリに置きます。
+
+```sh
+tar -xzf sbx-acp-relay-v0.0.1.tar.gz -C ~/.local/bin sbx-acp-relay
+```
+
+どちらの方法でも `sbx-acp-relay` コマンドが入ります。1 ファイルの JavaScript で、`PATH` にある `node` で動きます。このファイルには依存パッケージも入っています。依存のコードにはそれぞれのライセンスが適用され、そのライセンス文はアーカイブの `THIRD_PARTY_LICENSES` に入っています。
+
+## サンドボックスの作成
+
+サブエージェントを動かしたいリポジトリに `sbxenv.yaml` を置き、そのリポジトリのルートで以下のコマンドを実行します。
+
+```sh
+sbx env create
+```
+
+`sbxenv.yaml` の例は以下のとおりです。
 
 ```yaml
 schemaVersion: "1"
 agent: claude                                # Codex なら codex
 kits:
   - docker.io/sbx/claude-acp:0.119.2         # Codex なら docker.io/sbx/codex-acp:2.18.0
+workspace: ${{ env.projectDir }}
+additionalWorkspaces:
+  # ホストで実行されるものは、読み取り専用で重ねてマウントする
+  - path: ${{ env.projectDir }}/.mcp.json
+    readOnly: true
+  - path: ${{ env.projectDir }}/.claude
+    readOnly: true
+  - path: ${{ env.projectDir }}/.git/hooks
+    readOnly: true
 ```
 
-```sh
-sbx env create
-```
+- `kits` には、サブエージェントと話すための ACP アダプターの kit を指定します
+- サンドボックスの中のエージェントには、初回にログインしておきます
+- `additionalWorkspaces` に書くパスは、ホストに存在している必要があります。リポジトリに無いものは例から外し、Codex なら `.codex` を加えます
+- `sbx-acp-relay` 本体は、必ずマウント先の外に置きます。ホストで直接実行されるので、サブエージェントが書き換えられる場所に置くと危険です。mise で入れれば、mise のインストール先に置かれます
 
-## インストール
-
-```sh
-npm ci
-npm run bundle
-```
-
-`dist/sbx-acp-relay.js` ができます。依存も含めた 1 ファイルなので、好きな場所に置けます。
+## 登録
 
 ### Claude Code
 
-プロジェクトの `.mcp.json` に登録します。
+サブエージェントを使いたいリポジトリの `.mcp.json` に登録します。
 
 ```json
 {
   "mcpServers": {
     "sbx-acp-relay": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/path/to/sbx-acp-relay.js", "--agent=claude"]
+      "command": "sbx-acp-relay",
+      "args": ["--agent=claude"]
     }
   }
 }
@@ -64,12 +85,12 @@ npm run bundle
 
 ### Codex
 
-`~/.codex/config.toml` か、プロジェクトの `.codex/config.toml` に登録します。プロジェクトの設定は、Codex でそのプロジェクトを信頼しているときだけ読み込まれます。
+`~/.codex/config.toml` か、リポジトリの `.codex/config.toml` に登録します。リポジトリの設定は、Codex でそのプロジェクトを信頼しているときだけ読み込まれます。
 
 ```toml
 [mcp_servers.sbx-acp-relay]
-command = "node"
-args = ["/path/to/sbx-acp-relay.js", "--agent=codex"]
+command = "sbx-acp-relay"
+args = ["--agent=codex"]
 env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 ```
 
@@ -77,31 +98,7 @@ env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 - Codex は MCP ツールの呼び出しに承認を求めます。承認を求める相手がいない `codex exec` では失敗します
 - 承認を省く場合は `default_tools_approval_mode = "approve"` を加えます。サブエージェントがワークスペースのファイルを変える作業も、確認なしで始まるようになります
 
-### スキル
-
-メインエージェントに使い方を教えるスキルです。
-
-```sh
-npm run skill:copy                          # Claude Code（~/.claude/skills）
-npm run skill:copy -- ~/.agents/skills      # Codex
-```
-
-スキルを更新したら、もう一度実行すると上書きされます。スキルを編集しながら試すときは、`skill:copy` の代わりに `skill:link` を使うと、コピーではなくシンボリックリンクを張ります。
-
-## ツール
-
-| ツール   | 役割                                                                              |
-|----------|-----------------------------------------------------------------------------------|
-| `start`  | サブエージェントを起動する。`resume_last` か `resume_session_id` で会話を再開する |
-| `send`   | メッセージを送り、`wait_seconds` 秒まで結果を待つ                                 |
-| `wait`   | ターンの完了を待つ                                                                |
-| `cancel` | 実行中のターンを中断する。会話は続けられる                                        |
-| `status` | 状態を表示する                                                                    |
-| `stop`   | サブエージェントを止める                                                          |
-| `watch`  | 動きを表示する tmux のペインを開く                                                |
-
-- `name` を分けると、複数のサブエージェントを並行して使えます
-- tmux の中で使うと、`start` のときに `watch` のペインも開きます。開きたくないときは、`SBX_ACP_RELAY_WATCH_TMUX_ARGS` を空文字にします
+どちらの場合も、エージェントが `PATH` から `sbx-acp-relay` コマンドを見つけられる必要があります。mise で入れたときは、mise を有効にしたシェルからエージェントを起動するか、mise の shims のディレクトリを `PATH` に入れます。
 
 ## 設定
 
@@ -118,12 +115,39 @@ npm run skill:copy -- ~/.agents/skills      # Codex
 引数は `--agent=claude` と `--agent claude` のどちらの書き方もできます。ただし `--watch-tmux-args` は、値が `-` で始まるので `=` でつなげて書きます。
 
 ```json
-"args": ["/path/to/sbx-acp-relay.js", "--agent=claude", "--watch-tmux-args=-d -h -l 40%"]
+"args": ["--agent=claude", "--watch-tmux-args=-d -h -l 40%"]
 ```
 
 `sbxenv.yaml` は、起動したディレクトリ（Claude Code ではプロジェクトのディレクトリ）から親にさかのぼって探します。`name` があればそれを使い、無ければ `sbx env create` と同じ `<agent>-<ディレクトリ名>` を使います。
 
 待つ時間の上限を延ばすときは、MCP クライアントの打ち切りの時間（Codex では `tool_timeout_sec`）より短くしてください。
+
+## スキル
+
+メインエージェントが MCP ツールを正しく使えるように、スキル（`skills/sbx-acp-relay/SKILL.md`）を用意しています。待ち方、結果の扱い、エラーのときの対応などを書いています。
+
+スキルは `npx skills` または `gh skill` でインストールできます。
+
+```sh
+npx skills add ngyuki/sbx-acp-relay -g
+# or
+gh skill install ngyuki/sbx-acp-relay --all --scope user --agent claude-code   # Codex なら --agent codex
+```
+
+## ツール
+
+| ツール   | 役割                                                                              |
+|----------|-----------------------------------------------------------------------------------|
+| `start`  | サブエージェントを起動する。`resume_last` か `resume_session_id` で会話を再開する |
+| `send`   | メッセージを送り、`wait_seconds` 秒まで結果を待つ                                 |
+| `wait`   | ターンの完了を待つ                                                                |
+| `cancel` | 実行中のターンを中断する。会話は続けられる                                        |
+| `status` | 状態を表示する                                                                    |
+| `stop`   | サブエージェントを止める                                                          |
+| `watch`  | 動きを表示する tmux のペインを開く                                                |
+
+- `name` を分けると、複数のサブエージェントを並行して使えます
+- tmux の中で使うと、`start` のときに `watch` のペインも開きます。開きたくないときは、`SBX_ACP_RELAY_WATCH_TMUX_ARGS` を空文字にします
 
 ## 制約
 
@@ -139,11 +163,37 @@ npm run skill:copy -- ~/.agents/skills      # Codex
 
 ## 開発
 
+このリポジトリにも、サンドボックスの設定（`sbxenv.claude.yaml` と `sbxenv.codex.yaml`。`workspace/` だけをマウント）と、MCP サーバーの登録（`.mcp.json` と `.codex/config.toml`）があります。リポジトリのルートで以下を実行すれば、このディレクトリで Claude Code と Codex から使えます。
+
+```sh
+npm ci
+sbx env create sbxenv.claude.yaml
+sbx env create sbxenv.codex.yaml
+```
+
+開発中は `src/*.ts` を Node の型ストリップで直接実行します。`npm run bundle` は、依存も含めて 1 ファイル（`dist/sbx-acp-relay.js`）にまとめます。
+
+スキルを編集しながら確かめるときは、`npm run skill:link` で `~/.claude/skills` にシンボリックリンクを張ります。`npm run skill:copy` は、リンクの代わりにコピーします。どちらも、Codex で使うときは `npm run skill:link -- ~/.agents/skills` のように置き場所を渡します。
+
+### テスト
+
 ```sh
 npm run typecheck
 npm test                         # サンドボックスと API は使わない
 npm run test:bundle              # バンドルした 1 ファイルを確かめる
-node tests/smoke.ts claude       # 本物のサンドボックスで確かめる（API の利用料がかかる）
 ```
+
+GitHub Actions でも、プッシュのたびに同じ内容を実行します。
+
+`tests/smoke.ts` は、実際のサンドボックスでサブエージェントを動かして確かめます。API の利用料がかかります。sbx が要るので GitHub Actions では動かせず、手元で実行します。
+
+```sh
+node tests/smoke.ts claude
+node tests/smoke.ts codex
+```
+
+### リリース
+
+`package.json` の `version` を上げてコミットし、同じバージョンのタグ（例：`v0.0.2`）をプッシュすると、GitHub Actions が `sbx-acp-relay-<タグ>.tar.gz` をリリースに添付します。アーカイブには、バンドルしたファイル（`sbx-acp-relay` コマンド）、`LICENSE`、`THIRD_PARTY_LICENSES` が入ります。タグと `version` が違うときは失敗します。
 
 設計は [notes/design.md](notes/design.md)、検証の結果は [notes/verification.md](notes/verification.md) にあります。

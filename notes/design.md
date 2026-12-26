@@ -145,7 +145,8 @@ tmux の中では、`start` のときに `watch` のペインも開きます。�
 - `npm run bundle` で、依存も含めて esbuild で 1 ファイル（`dist/sbx-acp-relay.js`）にまとめます。バージョンは `--define` で埋め込みます
 - `watch` のペインは、今動いている入口（`process.argv[1]`）を `watch` のサブコマンドで起動します。`src/` とバンドルのどちらでも同じ方法で動きます
 - `watch` には、サンドボックス名ではなくイベントログのパスを渡します。tmux のペインと MCP サーバーで環境変数が違うと、別の場所を見てしまうためです
-- 公開するときは、バンドルに入る依存のライセンス文を添える必要があります（relay の `scripts/third-party-licenses.ts`）
+- `v` で始まるタグをプッシュすると、GitHub Actions がリリースを作ります。mise の github バックエンドで入れられるよう、アーカイブの直下に実行ファイル `sbx-acp-relay` を置きます
+- バンドルに入る依存のライセンス文は、`scripts/third-party-licenses.ts` で `THIRD_PARTY_LICENSES` にまとめ、アーカイブに入れます。ライセンス文の無い依存があれば、バンドルは失敗します
 
 ## プロセスの管理
 
