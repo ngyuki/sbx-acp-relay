@@ -4,7 +4,7 @@
 
 ## 最初の版の範囲
 
-- 入れるもの：Claude と Codex の同時利用、`start` `send` `wait` `cancel` `status` `stop` `watch`、メインエージェント向けのスキル、1 ファイルのバンドル
+- 入れるもの：Claude Code から Claude Code、Codex から Codex の 2 つの組み合わせ、`start` `send` `wait` `cancel` `status` `stop` `watch`、メインエージェント向けのスキル、1 ファイルのバンドル
 - 入れないもの：design.md の「今後の課題」
 
 ## 段階
@@ -12,7 +12,7 @@
 ### 1. 要件と土台
 
 - `notes/requirements.md` を、PoC の要件から本実装の要件に書き直す
-    - relay の機能要件と運用上の要件を引き継ぎ、対象に Codex を加える
+    - relay の機能要件と運用上の要件を引き継ぎ、対象に Codex（メインエージェントとサブエージェントの両方）を加える
     - セキュリティ上の制約は、今のものと relay のものを合わせる
 - `AGENTS.md` を作る（最初に読むもの、守ること、変更したときの確認）
 - `src/paths.ts`、`src/agents.ts`、`src/sandbox.ts` を作る
@@ -35,7 +35,8 @@
 
 ### 3. MCP サーバー
 
-- `src/server.ts` と `src/main.ts` を作り、`.mcp.json` を PoC から差し替える
+- `src/server.ts` と `src/main.ts` を作り、`.mcp.json` を PoC から差し替える（`--agent claude`）
+- Codex 用に `.codex/config.toml` を作る（`--agent codex`）
 - `tests/startup.ts` を作る（ツールの一覧、`status`、偽のエージェントでの一連の操作）
 - `experiments/mcp-poc/` は検証の記録として残す
 
@@ -45,14 +46,14 @@
 
 - `tests/smoke.ts` を作り、Claude（`sonnet`）と Codex（既定のモデル）で実行する
 - 次の、まだ確かめていないことを実測し、verification.md に章を足す
-    - 2 つのエージェントを同時に動かす
+    - ホストの Codex から MCP ツールを呼ぶ。承認の要否、呼び出しの制限時間、引き継がれる環境変数、作業ディレクトリ
     - MCP サーバーを SIGKILL したあとに、プロセスが残らず、`resume_last` で再開できる
     - 古いプロセスが残っている間に、同じセッションを再開できる
     - `cwd` にサブディレクトリを指定する
 
-完了の条件：両方のエージェントで `smoke.ts` が通り、プロセスが残らない
+完了の条件：両方のエージェントで `smoke.ts` が通り、Claude Code から Claude Code、Codex から Codex の操作ができ、プロセスが残らない
 
-必要なもの：サンドボックス 2 つの作成（ユーザー）、API の利用（1 回の実行で、エージェントごとに 6 ターン前後の短いやり取り）
+必要なもの：API の利用（1 回の実行で、サブエージェントごとに 6 ターン前後の短いやり取り。ホストの Claude Code と Codex からの確認では、メインエージェントの分も）。サンドボックスは作成済み
 
 ### 5. watch
 
@@ -62,11 +63,11 @@
 
 ### 6. 使い方と配布
 
-- `skills/sbx-acp-relay/SKILL.md`、`README.md`、`README_jp.md` を作る
+- `skills/sbx-acp-relay/SKILL.md`（Claude Code と Codex の両方で使う内容にする）、`README.md`、`README_jp.md` を作る
 - `npm run bundle` で 1 ファイルにまとめ、`tests/startup.ts` をバンドルでも通す
 - `notes/handoff.md` を消す
 
-完了の条件：対話モードの Claude Code から、スキルに沿って両方のエージェントを使える
+完了の条件：対話モードの Claude Code と Codex で、スキルに沿ってサブエージェントを使える
 
 GitHub への公開、CI、リリースはこの計画に含めない。公開するときに、ユーザーに確認して決める。
 
@@ -75,5 +76,4 @@ GitHub への公開、CI、リリースはこの計画に含めない。公開�
 | いつ         | 内容                                                                                       |
 |--------------|--------------------------------------------------------------------------------------------|
 | 始める前     | この計画と、段階 4 の API の利用の承認                                                     |
-| 段階 4 の前  | `sbx env create sbxenv.claude.yaml` と `sbx env create sbxenv.codex.yaml`                  |
-| 段階 6       | Claude Code を起動し直し、対話モードで試す                                                 |
+| 段階 6       | Claude Code と Codex を起動し直し、対話モードで試す                                        |

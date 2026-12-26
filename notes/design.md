@@ -10,11 +10,11 @@
 
 ```text
 Host
-  Claude Code (Main Agent)
+  Main Agent (Claude Code / Codex)
       | MCP (stdio)
       v
-  sbx-acp-relay (MCP server / ACP client, Node + TypeScript)
-      | sbx exec -i <sandbox> <adapter>     サブエージェントごとに 1 つ
+  sbx-acp-relay --agent claude|codex (MCP server / ACP client, Node + TypeScript)
+      | sbx exec -i <sandbox> <adapter>
       | (ACP v1 / JSON-RPC over stdin / stdout)
       v
   Docker Sandbox (sbx)
@@ -22,16 +22,17 @@ Host
     codex-acp        -> codex app-server
 ```
 
-- 1 つの MCP サーバーが、Claude と Codex のサブエージェントを同時に持てます
-- サブエージェントごとに、`sbx exec -i` の子プロセスと ACP の接続を 1 つずつ持ちます
+- 1 つの MCP サーバーが扱うエージェントは 1 種類です。起動するときの `--agent` で決めます
+- 想定する組み合わせは、Claude Code から Claude Code、Codex から Codex の 2 つです。それぞれの設定ファイルに登録します
+- 同じ種類のサブエージェントは、`name` を分けて複数持てます。サブエージェントごとに、`sbx exec -i` の子プロセスと ACP の接続を 1 つずつ持ちます
 
 ## ソースとの対応
 
 | ファイル                | 役割                                                                         | relay からの引き継ぎ             |
 |-------------------------|------------------------------------------------------------------------------|----------------------------------|
-| `src/main.ts`           | 入口。MCP サーバーか `watch` を動かす                                        | ほぼそのまま                     |
-| `src/server.ts`         | MCP ツールの定義、終了時の後片付け                                           | 形を引き継ぎ、`agent` を足す     |
-| `src/agents.ts`         | エージェントごとの違い（起動するコマンド、環境変数の名前）                   | 新規                             |
+| `src/main.ts`           | 入口。`--agent` を読み、MCP サーバーか `watch` を動かす                      | ほぼそのまま                     |
+| `src/server.ts`         | MCP ツールの定義、終了時の後片付け                                           | ほぼそのまま                     |
+| `src/agents.ts`         | エージェントごとの違い（起動するコマンドなど）                               | 新規                             |
 | `src/sandbox.ts`        | サンドボックス名を決める。作業ディレクトリを確かめる                         | 名前の導出を引き継ぐ             |
 | `src/acp-connection.ts` | `sbx exec` の起動と ACP の接続。capability の宣言、許可の問い合わせへの応答  | 新規（`experiments/lib` が土台） |
 | `src/session.ts`        | ターンの待ち行列、結果の組み立て、状態の保存、所有者の排他                   | SDK に依存しない部分を引き継ぐ   |
@@ -39,12 +40,12 @@ Host
 | `src/watch.ts`          | イベントログを tmux のペインに表示する                                       | 表示の変換を ACP に書き直す      |
 | `tests/fake-agent.ts`   | テスト用の ACP エージェント。偽の `sbx` から起動する                         | 新規                             |
 
-ホスト側の作業ファイルは `$XDG_RUNTIME_DIR/sbx-acp-relay/<sandbox>/` に置きます。
+ホスト側の作業ファイルは `$XDG_RUNTIME_DIR/sbx-acp-relay/<sandbox>/` に置きます。`XDG_RUNTIME_DIR` が無ければ、一時ディレクトリの `sbx-acp-relay-<uid>/<sandbox>/` に置きます（Codex から起動したときなど）。
 
 | ファイル              | 内容                                                                       |
 |-----------------------|----------------------------------------------------------------------------|
 | `<name>.owner`        | その名前を使っている MCP サーバーの PID                                    |
-| `<name>.state.json`   | エージェント、`session_id`、作業ディレクトリ、モデル、実行中のターンの有無 |
+| `<name>.state.json`   | `session_id`、作業ディレクトリ、モデル、実行中のターンの有無               |
 | `<name>.events.jsonl` | ACP のメッセージの記録（認証まわりは伏せる）。`watch` が読む               |
 
 ## 方針と理由
@@ -54,6 +55,20 @@ Host
 - 中断と許可の問い合わせを標準の仕様で扱えます（5 章、6 章）
 - Claude と Codex を同じクライアントで動かせます（11 章）
 - v2 は Preview なので使いません（1 章）
+
+### 1 つの MCP サーバーは 1 種類のエージェントだけを扱う
+
+- 使うのは Claude Code から Claude Code、Codex から Codex の組み合わせだけなので、混ぜて使う仕組みは要りません
+- `start` にエージェントの指定が要らず、別の種類のエージェントに誤って送ることもありません
+- エージェントは `--agent` で明示します。MCP クライアントの名前からは推測しません
+
+### メインエージェントが Codex でも動くようにする
+
+Codex のソース（`rust-v0.164.0` と `rust-v0.180.0`）で確かめた、Claude Code との違いです。実際に動かしては確かめていません。
+
+- MCP ツールの呼び出しは、既定で 300 秒で打ち切られます（公式ドキュメントの説明では 60 秒）。そのため、待ち時間の上限の既定は 240 秒にします
+- MCP サーバーに引き継ぐ環境変数の一覧に、`XDG_RUNTIME_DIR` と `TMUX` がありません。無くても動くようにし、`watch` を使うときは `env_vars` での指定を案内します
+- 作業ディレクトリは、設定で `cwd` を省くと Codex 側が決めたディレクトリになります。`CLAUDE_PROJECT_DIR` に当たるものは無いので、`sbxenv` のファイルは親ディレクトリにもさかのぼって探します
 
 ### エージェントごとの違いを 1 か所にまとめる
 
@@ -79,7 +94,7 @@ Host
 
 | ツール   | 引数                                                                         | 役割                                              |
 |----------|------------------------------------------------------------------------------|---------------------------------------------------|
-| `start`  | `agent`（必須）、`name`、`cwd`、`model`、`resume_session_id`、`resume_last`  | サブエージェントを起動する                        |
+| `start`  | `name`、`cwd`、`model`、`resume_session_id`、`resume_last`                   | サブエージェントを起動する                        |
 | `send`   | `name`、`message`（必須）、`wait_seconds`、`client_message_id`               | メッセージを送り、時間内に終われば結果を返す      |
 | `wait`   | `name`、`turn_id`、`wait_seconds`                                            | ターンの完了を待つ。何度呼んでもよい              |
 | `cancel` | `name`、`clear_queue`                                                        | 実行中のターンを中断する                          |
@@ -87,15 +102,12 @@ Host
 | `stop`   | `name`                                                                       | サブエージェントを止める                          |
 | `watch`  | `name`、`tmux_target`                                                        | 動きを表示する tmux のペインを開く                |
 
-### 名前の決め方
-
-- `start` で `name` を省くと、`agent` と同じ名前（`claude`、`codex`）になります
-- ほかのツールで `name` を省けるのは、動いているサブエージェントが 1 つのときだけです。2 つ以上あればエラーにします。別のエージェントに誤って送るのを防ぐためです
+`name` を省くと `main` になります。
 
 ### ターンと結果
 
 - 実行中に `send` したメッセージは待ち行列に入れ、前のターンの応答を受け取ってから送ります。アダプターの `promptQueueing` は使いません
-- 待ち時間（既定 60 秒、上限 600 秒）を過ぎたら、エラーではなく `status: "running"` と `turn_id` を返します
+- 待ち時間（既定 60 秒、上限 240 秒）を過ぎたら、エラーではなく `status: "running"` と `turn_id` を返します
 - 同じ `client_message_id` の `send` は、新しいターンを作らずに既存のターンを返します
 - 結果には、`stop_reason`、実行したツールの種類ごとの回数、拒否した許可の問い合わせ、`untrusted_sub_agent_output` を入れます
 - 最終応答は、最後の `tool_call` より後の `agent_message_chunk` をつないだものです（10 章）。それが空なら、最後に出た文のまとまりを返します
@@ -108,12 +120,13 @@ Host
 
 ## サンドボックスと作業ディレクトリ
 
-サンドボックス名は、エージェントごとに次の順で決めます。
+サンドボックス名は、次の順で決めます。
 
-1. 環境変数 `SBX_ACP_RELAY_SANDBOX_CLAUDE`、`SBX_ACP_RELAY_SANDBOX_CODEX`
-2. プロジェクトの `sbxenv.<agent>.yaml` の `name`
-3. プロジェクトの `sbxenv.yaml` の `name`（その `agent` が一致するとき）
+1. 環境変数 `SBX_ACP_RELAY_SANDBOX`
+2. `sbxenv.<agent>.yaml` の `name`
+3. `sbxenv.yaml` の `name`（その `agent` が一致するとき）
 
+- ファイルは、`CLAUDE_PROJECT_DIR`（無ければカレントディレクトリ）から親にさかのぼって探し、最初に見つかったディレクトリのものを使います
 - どれも無ければエラーにします。relay のようなディレクトリ名からの導出はしません。kit を入れる必要があり、`sbxenv` のファイルか環境変数があるはずだからです
 - `name` に式（`${{ ... }}`）があれば、環境変数での指定を求めます
 
@@ -137,12 +150,12 @@ Host
 
 ## 環境変数
 
-| 名前                                                          | 内容                                                  |
-|---------------------------------------------------------------|-------------------------------------------------------|
-| `SBX_ACP_RELAY_SANDBOX_CLAUDE`、`SBX_ACP_RELAY_SANDBOX_CODEX` | サンドボックス名                                      |
-| `SBX_ACP_RELAY_MODEL_CLAUDE`、`SBX_ACP_RELAY_MODEL_CODEX`     | 既定のモデル                                          |
-| `SBX_ACP_RELAY_MAX_WAIT_SECONDS`                              | `send` と `wait` で待つ時間の上限（既定 600）         |
-| `SBX_ACP_RELAY_WATCH_SPLIT_ARGS`                              | `watch` のペインの開き方（tmux の `split-window`）    |
+| 名前                             | 内容                                                |
+|----------------------------------|-----------------------------------------------------|
+| `SBX_ACP_RELAY_SANDBOX`          | サンドボックス名                                    |
+| `SBX_ACP_RELAY_MODEL`            | 既定のモデル                                        |
+| `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（既定 240）       |
+| `SBX_ACP_RELAY_WATCH_SPLIT_ARGS` | `watch` のペインの開き方（tmux の `split-window`）  |
 
 ## 採用しなかった案
 
@@ -150,8 +163,8 @@ Host
     - サンドボックスからホストのファイルやコマンドに触れられるようになります
 - `mcpServers` や MCP-over-ACP で、ホストのツールをサブエージェントに渡す
     - サンドボックスからホストを呼び返す経路になります
-- エージェントごとに別の MCP サーバーを登録する
-    - ツールの一覧が 2 倍になり、状態の確認も分かれます
+- 1 つの MCP サーバーで Claude と Codex を同時に扱う
+    - 混ぜて使う予定が無く、宛先の指定と取り違えの対策が増えるだけです
 - relay に Codex 対応を足す
     - Agent SDK は Claude 専用なので、サブエージェントとのやり取りが 2 種類になります
 - relay と共通のライブラリに切り出す
