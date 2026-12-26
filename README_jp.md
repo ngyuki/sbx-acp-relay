@@ -34,7 +34,7 @@ kits:
 ```
 
 ```sh
-sbx env create .
+sbx env create
 ```
 
 ## インストール
