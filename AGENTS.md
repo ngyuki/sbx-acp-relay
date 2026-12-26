@@ -4,7 +4,7 @@
 
 ## プロジェクト
 
-sbx（Docker Sandboxes）内の Claude Code / Codex を、ホスト側の同じ種類のエージェントから常駐サブエージェントとして使うための stdio MCP サーバー。TypeScript で実装し、サブエージェントとは ACP（Agent Client Protocol）で話す。開発中は Node の型ストリップで `src/*.ts`（入口は `src/main.ts`）を直接実行する。
+sbx（Docker Sandboxes）内の Claude Code / Codex を、ホスト側のコーディングエージェントから常駐サブエージェントとして使うための stdio MCP サーバー。TypeScript で実装し、サブエージェントとは ACP（Agent Client Protocol）で話す。開発中は Node の型ストリップで `src/*.ts`（入口は `src/main.ts`）を直接実行する。
 
 ## 最初に読むもの
 

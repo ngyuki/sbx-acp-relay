@@ -82,9 +82,11 @@ env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 The skill teaches the main agent how to use the tools. It is written in Japanese.
 
 ```sh
-ln -s "$PWD/skills/sbx-acp-relay" ~/.claude/skills/    # Claude Code
-ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
+npm run skill:copy                          # Claude Code (~/.claude/skills)
+npm run skill:copy -- ~/.agents/skills      # Codex
 ```
+
+Run it again to overwrite the copy after the skill is updated. To try out the skill while editing it, use `skill:link` instead of `skill:copy`. It creates a symbolic link instead of a copy.
 
 ## Tools
 
@@ -99,21 +101,29 @@ ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
 | `watch`  | Open a tmux pane that shows the sub agent's activity                                   |
 
 - Use different `name` values to run several sub agents in parallel
-- Inside tmux, `start` also opens the `watch` pane. Set the environment variable `SBX_ACP_RELAY_WATCH=0` to keep it closed
+- Inside tmux, `start` also opens the `watch` pane. Set `SBX_ACP_RELAY_WATCH_TMUX_ARGS` to an empty string to keep it closed
 
-## Environment variables
+## Configuration
 
-| Name                             | Description                                                                                               |
-|----------------------------------|-----------------------------------------------------------------------------------------------------------|
-| `SBX_ACP_RELAY_SANDBOX`          | Sandbox name. If unset or empty, it is taken from `sbxenv.yaml`                                           |
-| `SBX_ACP_RELAY_MODEL`            | Model for new conversations. If unset or empty, the agent's default. The `model` argument of `start` wins |
-| `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | Upper limit in seconds for how long `send` and `wait` wait. The default is 240                            |
-| `SBX_ACP_RELAY_WATCH`            | Set to `0` to keep `start` from opening the `watch` pane                                                  |
-| `SBX_ACP_RELAY_WATCH_SPLIT_ARGS` | Options for the `tmux split-window` that opens the pane. The default is `-d -v -l 30% -b`                 |
+Use command line arguments or environment variables. If both are given, the command line argument wins.
+
+| Argument             | Environment variable             | Description                                                                                                                                 |
+|----------------------|----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| `--agent`            | `SBX_ACP_RELAY_AGENT`            | Agent to run in the sandbox, `claude` or `codex`. Required                                                                                  |
+| `--sandbox`          | `SBX_ACP_RELAY_SANDBOX`          | Sandbox name. By default it is taken from `sbxenv.yaml`                                                                                     |
+| `--model`            | `SBX_ACP_RELAY_MODEL`            | Model for new conversations. The default is the agent's default model. The `model` argument of `start` wins                                 |
+| `--max-wait-seconds` | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | Upper limit in seconds for how long `send` and `wait` wait. The default is 240                                                              |
+| `--watch-tmux-args`  | `SBX_ACP_RELAY_WATCH_TMUX_ARGS`  | Options for the `tmux split-window` that opens the `watch` pane. The default is `-d -v -l 30% -b`. If empty, `start` does not open the pane |
+
+The value of `--watch-tmux-args` starts with `-`, so join it with `=`.
+
+```json
+"args": ["/path/to/sbx-acp-relay.js", "--agent", "claude", "--watch-tmux-args=-d -h -l 40%"]
+```
 
 `sbxenv.yaml` is searched for from the startup directory (the project directory in Claude Code) up through its parents. Its `name` is used if present. Otherwise the name is `<agent>-<directory name>`, the same as `sbx env create` uses.
 
-If you raise `SBX_ACP_RELAY_MAX_WAIT_SECONDS`, keep it below the tool timeout of the MCP client (`tool_timeout_sec` in Codex).
+If you raise the maximum wait, keep it below the tool timeout of the MCP client (`tool_timeout_sec` in Codex).
 
 ## Limitations
 

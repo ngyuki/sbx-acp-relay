@@ -1,6 +1,6 @@
 // 対象のサンドボックス名を決める。サンドボックスと作業ディレクトリが使えるかを確かめる
 //
-// 1. 環境変数 SBX_ACP_RELAY_SANDBOX
+// 1. 設定（--sandbox か環境変数 SBX_ACP_RELAY_SANDBOX）
 // 2. sbxenv.yaml の name
 // 3. sbx が導出する名前 <agent>-<ディレクトリ名>（sbxenv.yaml に name が無いとき）
 //
@@ -38,11 +38,11 @@ function findUpwards(file: string, from: string): string | undefined {
     }
 }
 
-export function resolveSandbox(env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): ResolvedSandbox {
-    const hint = "set SBX_ACP_RELAY_SANDBOX";
-    if (env.SBX_ACP_RELAY_SANDBOX) {
-        assertSandboxName(env.SBX_ACP_RELAY_SANDBOX);
-        return { name: env.SBX_ACP_RELAY_SANDBOX, source: "SBX_ACP_RELAY_SANDBOX" };
+export function resolveSandbox(configured: string | undefined, env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): ResolvedSandbox {
+    const hint = "set SBX_ACP_RELAY_SANDBOX or --sandbox";
+    if (configured) {
+        assertSandboxName(configured);
+        return { name: configured, source: "configured" };
     }
     const from = env.CLAUDE_PROJECT_DIR || cwd;
     const file = findUpwards("sbxenv.yaml", from);

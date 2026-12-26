@@ -19,34 +19,34 @@ function project(name: string, yaml?: string): string {
 
 test("環境変数が sbxenv.yaml より優先される", () => {
     const dir = project("env", "name: from-file\n");
-    assert.equal(resolveSandbox({ SBX_ACP_RELAY_SANDBOX: "from-env" }, dir).name, "from-env");
+    assert.equal(resolveSandbox("configured-box", {}, dir).name, "configured-box");
 });
 
 test("sbxenv.yaml の name を使い、親ディレクトリにもさかのぼる", () => {
     const dir = project("named", 'schemaVersion: "1"\nname: "my-box" # comment\nagent: codex\n');
-    assert.equal(resolveSandbox({}, dir).name, "my-box");
-    assert.equal(resolveSandbox({}, join(dir, "sub/deep")).name, "my-box");
-    assert.equal(resolveSandbox({ CLAUDE_PROJECT_DIR: dir }, root).name, "my-box");
+    assert.equal(resolveSandbox(undefined, {}, dir).name, "my-box");
+    assert.equal(resolveSandbox(undefined, {}, join(dir, "sub/deep")).name, "my-box");
+    assert.equal(resolveSandbox(undefined, { CLAUDE_PROJECT_DIR: dir }, root).name, "my-box");
 });
 
 test("name が無ければ sbx と同じ規則で導出する", () => {
     const dir = project("My_Repo.v2", "agent: codex\n");
-    assert.equal(resolveSandbox({}, join(dir, "sub")).name, "codex-my-repo.v2");
+    assert.equal(resolveSandbox(undefined, {}, join(dir, "sub")).name, "codex-my-repo.v2");
     assert.equal(deriveSandboxName("claude", "/x/A B@c+d"), "claude-a-b-c-d");
     assert.equal(deriveSandboxName("claude", "/x/..x--y__"), "claude-x--y");
     assert.equal(deriveSandboxName("claude", "/x/ほげ"), undefined);
 });
 
 test("決められないときは環境変数での指定を求める", () => {
-    assert.throws(() => resolveSandbox({}, project("none")), /set SBX_ACP_RELAY_SANDBOX/);
-    assert.throws(() => resolveSandbox({}, project("expr", "name: ${{ env.args.NAME }}\n")), /set SBX_ACP_RELAY_SANDBOX/);
-    assert.throws(() => resolveSandbox({}, project("ほげ", "agent: claude\n")), /set SBX_ACP_RELAY_SANDBOX/);
+    assert.throws(() => resolveSandbox(undefined, {}, project("none")), /set SBX_ACP_RELAY_SANDBOX/);
+    assert.throws(() => resolveSandbox(undefined, {}, project("expr", "name: ${{ env.args.NAME }}\n")), /set SBX_ACP_RELAY_SANDBOX/);
+    assert.throws(() => resolveSandbox(undefined, {}, project("ほげ", "agent: claude\n")), /set SBX_ACP_RELAY_SANDBOX/);
 });
 
 test("パスや引数として危険な名前を受け付けない", () => {
     for (const name of ["../x", "a/b", "-e", "..", ""]) assert.throws(() => sessionPaths(name, "main"), /invalid sandbox name/);
     assert.throws(() => sessionPaths("box", "../x"), /invalid session name/);
-    assert.throws(() => resolveSandbox({ SBX_ACP_RELAY_SANDBOX: "--help" }, root), /invalid sandbox name/);
+    assert.throws(() => resolveSandbox("--help", {}, root), /invalid sandbox name/);
 });
 
 test("知らないエージェントを受け付けない", () => {

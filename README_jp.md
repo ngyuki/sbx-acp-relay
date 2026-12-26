@@ -82,9 +82,11 @@ env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 メインエージェントに使い方を教えるスキルです。
 
 ```sh
-ln -s "$PWD/skills/sbx-acp-relay" ~/.claude/skills/    # Claude Code
-ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
+npm run skill:copy                          # Claude Code（~/.claude/skills）
+npm run skill:copy -- ~/.agents/skills      # Codex
 ```
+
+スキルを更新したら、もう一度実行すると上書きされます。スキルを編集しながら試すときは、`skill:copy` の代わりに `skill:link` を使うと、コピーではなくシンボリックリンクを張ります。
 
 ## ツール
 
@@ -99,21 +101,29 @@ ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
 | `watch`  | 動きを表示する tmux のペインを開く                                                |
 
 - `name` を分けると、複数のサブエージェントを並行して使えます
-- tmux の中で使うと、`start` のときに `watch` のペインも開きます。開きたくないときは、環境変数 `SBX_ACP_RELAY_WATCH=0` を設定します
+- tmux の中で使うと、`start` のときに `watch` のペインも開きます。開きたくないときは、`SBX_ACP_RELAY_WATCH_TMUX_ARGS` を空文字にします
 
-## 環境変数
+## 設定
 
-| 名前                             | 内容                                                                                      |
-|----------------------------------|-------------------------------------------------------------------------------------------|
-| `SBX_ACP_RELAY_SANDBOX`          | サンドボックス名。未設定か空なら `sbxenv.yaml` から決める                                 |
-| `SBX_ACP_RELAY_MODEL`            | 新しい会話で使うモデル。未設定か空ならエージェントの既定。`start` の `model` が優先される |
-| `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（秒）。既定は 240                                       |
-| `SBX_ACP_RELAY_WATCH`            | `0` なら、`start` のときに `watch` のペインを開かない                                     |
-| `SBX_ACP_RELAY_WATCH_SPLIT_ARGS` | ペインを開く `tmux split-window` のオプション。既定は `-d -v -l 30% -b`                   |
+コマンドライン引数か環境変数で指定します。両方あれば、コマンドライン引数を優先します。
+
+| 引数                 | 環境変数                         | 内容                                                                                                                   |
+|----------------------|----------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| `--agent`            | `SBX_ACP_RELAY_AGENT`            | サンドボックスで動かすエージェント。`claude` か `codex`。必須                                                          |
+| `--sandbox`          | `SBX_ACP_RELAY_SANDBOX`          | サンドボックス名。既定では `sbxenv.yaml` から決める                                                                    |
+| `--model`            | `SBX_ACP_RELAY_MODEL`            | 新しい会話で使うモデル。既定はエージェントの既定のモデル。`start` の `model` が優先される                              |
+| `--max-wait-seconds` | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（秒）。既定は 240                                                                    |
+| `--watch-tmux-args`  | `SBX_ACP_RELAY_WATCH_TMUX_ARGS`  | `watch` のペインを開く `tmux split-window` のオプション。既定は `-d -v -l 30% -b`。空文字なら `start` のときに開かない |
+
+`--watch-tmux-args` の値は `-` で始まるので、`=` でつなげて書きます。
+
+```json
+"args": ["/path/to/sbx-acp-relay.js", "--agent", "claude", "--watch-tmux-args=-d -h -l 40%"]
+```
 
 `sbxenv.yaml` は、起動したディレクトリ（Claude Code ではプロジェクトのディレクトリ）から親にさかのぼって探します。`name` があればそれを使い、無ければ `sbx env create` と同じ `<agent>-<ディレクトリ名>` を使います。
 
-`SBX_ACP_RELAY_MAX_WAIT_SECONDS` を延ばすときは、MCP クライアントの打ち切りの時間（Codex では `tool_timeout_sec`）より短くしてください。
+待つ時間の上限を延ばすときは、MCP クライアントの打ち切りの時間（Codex では `tool_timeout_sec`）より短くしてください。
 
 ## 制約
 

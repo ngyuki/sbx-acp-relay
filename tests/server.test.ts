@@ -177,7 +177,7 @@ test("tmux の中では start でペインを開き、モデルの引数では�
     assert.equal((await on.call("start", { name: "pane", watch: false })).watch_pane, "%9");
     assert.equal(readFileSync(log, "utf8"), "split-window\n");
 
-    const off = await connect("claude", { ...tmux, SBX_ACP_RELAY_WATCH: "0" });
+    const off = await connect("claude", { ...tmux, SBX_ACP_RELAY_WATCH_TMUX_ARGS: "" });
     assert.equal((await off.call("start", { name: "no-pane" })).watch_pane, null);
     assert.equal(readFileSync(log, "utf8"), "split-window\n");
     // 自動で開かない設定でも、watch ツールでは開ける
