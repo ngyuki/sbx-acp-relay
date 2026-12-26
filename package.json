@@ -1,5 +1,5 @@
 {
-  "name": "sbx-claude-acp-poc",
+  "name": "sbx-acp-relay",
   "version": "0.0.0",
   "private": true,
   "type": "module",

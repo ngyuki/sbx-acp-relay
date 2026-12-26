@@ -8,7 +8,7 @@ let clientCaps: unknown = null;
 
 const calls: Array<[string, unknown]> = [
     [acp.methods.client.fs.readTextFile, { sessionId: "s1", path: "/etc/hostname" }],
-    [acp.methods.client.fs.writeTextFile, { sessionId: "s1", path: "/tmp/sbx-claude-acp-fake", content: "x" }],
+    [acp.methods.client.fs.writeTextFile, { sessionId: "s1", path: "/tmp/sbx-acp-relay-fake", content: "x" }],
     [acp.methods.client.terminal.create, { sessionId: "s1", command: "id" }],
 ];
 

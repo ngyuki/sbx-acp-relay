@@ -1,5 +1,5 @@
 schemaVersion: "1"
-name: sbx-codex-acp
+name: sbx-acp-relay-codex
 
 # codex-acp の実測用。claude 用の sbxenv.yaml とは別のサンドボックスにする（例: sbx env create sbxenv.codex.yaml）
 agent: codex

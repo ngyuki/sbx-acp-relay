@@ -37,7 +37,7 @@ interface Session {
 let session: Session | undefined;
 let starting = false;
 
-const log = (s: string) => process.stderr.write(`[sbx-claude-acp-poc] ${s}\n`);
+const log = (s: string) => process.stderr.write(`[sbx-acp-relay-poc] ${s}\n`);
 const message = (e: unknown) => sanitize(e instanceof Error ? e.message : String(e));
 
 function json(value: unknown) {
@@ -164,7 +164,7 @@ async function shutdown(s: Session): Promise<unknown> {
 const waitSeconds = z.number().min(0).max(MAX_WAIT_SECONDS).default(DEFAULT_WAIT_SECONDS)
     .describe("Maximum seconds to wait for the turn. Returns status \"running\" if it does not finish in time");
 
-const server = new McpServer({ name: "sbx-claude-acp-poc", version: "0.0.0" });
+const server = new McpServer({ name: "sbx-acp-relay-poc", version: "0.0.0" });
 
 server.registerTool("start", {
     description: `Start the ${AGENT} sub agent inside the Docker Sandbox "${sandboxName()}" over ACP. It keeps its conversation context until stop is called. Pass resume_session_id to continue a previous conversation.`,

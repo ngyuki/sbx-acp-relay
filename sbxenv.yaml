@@ -1,5 +1,5 @@
 schemaVersion: "1"
-name: sbx-claude-acp
+name: sbx-acp-relay-claude
 
 # この検証は ~/.sbxenv.yaml に依存しない。PATH を明示して実行すること（例: sbx env create .）
 agent: claude

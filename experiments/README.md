@@ -6,17 +6,17 @@
 - 検証するエージェントは環境変数 `ACP_AGENT` で選ぶ（`claude` か `codex`。既定は `claude`）
     - `codex` での結果は verification.md の 11 章にまとめている
     - `codex` のサンドボックスは `sbx env create sbxenv.codex.yaml` で作る。モデルは `ACP_MODEL` で指定できる（既定はエージェントの既定のモデル）
-- サンドボックス名は環境変数 `SBX_SANDBOX` で変えられる（既定は `sbx-claude-acp` か `sbx-codex-acp`）
+- サンドボックス名は環境変数 `SBX_SANDBOX` で変えられる（既定は `sbx-acp-relay-claude` か `sbx-acp-relay-codex`）
 - 依存はリポジトリのルートで `npm install` して入れる
 - Node の型ストリップで `.ts` を直接実行する（例：`node experiments/probe.ts`）
-- 送受信した JSON-RPC は `$XDG_RUNTIME_DIR/sbx-claude-acp/*.jsonl` に記録する（認証まわりの中身は伏せる）。ホストを再起動すると消える
+- 送受信した JSON-RPC は `$XDG_RUNTIME_DIR/sbx-acp-relay/*.jsonl` に記録する（認証まわりの中身は伏せる）。ホストを再起動すると消える
 - エージェントにプロンプトを送るスクリプトは API の利用料がかかる
 - モデルは `configOptions` のエイリアス（`sonnet` など）で指定する。`claude-sonnet-5-5` のような ID は受け付けられない
 - 実行したあとは、ホストとサンドボックスの両方でプロセスが残っていないことを確かめる
 
 ```sh
 pgrep -af "sbx exec"
-sbx exec sbx-claude-acp ps -eo pid,ppid,etime,args
+sbx exec sbx-acp-relay-claude ps -eo pid,ppid,etime,args
 ```
 
 | ファイル              | 確かめること                                                                       | 章   | API 費用 |

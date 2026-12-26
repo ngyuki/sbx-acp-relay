@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "sbx-claude-acp-poc": {
+    "sbx-acp-relay-poc": {
       "type": "stdio",
       "command": "node",
       "args": ["${CLAUDE_PROJECT_DIR:-.}/experiments/mcp-poc/server.ts"]

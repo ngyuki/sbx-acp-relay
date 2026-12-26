@@ -5,6 +5,7 @@ sbx 内で `claude-agent-acp` を ACP エージェントとして動かし、ホ
 - 数値と挙動は、検証日と「環境」の節に書いたバージョンでのものです
 - 再検証には `experiments/` のスクリプトを使います（スクリプトと章の対応は `experiments/README.md`）
 - 新しく実測したことは、章を追加して記録します
+- プロジェクト名は検証のあとに `sbx-acp-relay` に変えました。1〜11 章のサンドボックス名（`sbx-claude-acp`、`sbx-codex-acp`）は、検証したときの名前です
 
 検証日：2026-12-24
 
@@ -27,7 +28,7 @@ sbx 内で `claude-agent-acp` を ACP エージェントとして動かし、ホ
 
 Codex（`codex-acp`）でも、同じスクリプトと MCP サーバーで同じ項目がすべてできました（11 章）。
 
-sbx-claude-relay との比較は [comparison.md](comparison.md)、本実装に進む場合の方針案は [design.md](design.md) にあります。
+sbx-claude-relay との比較は [comparison.md](comparison.md)、本実装の方針案は [design.md](design.md) にあります。
 
 ## 環境
 

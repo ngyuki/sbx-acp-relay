@@ -37,7 +37,7 @@ export interface AgentProfile {
 
 const PROFILES: Record<string, AgentProfile> = {
     claude: {
-        sandbox: "sbx-claude-acp",
+        sandbox: "sbx-acp-relay-claude",
         command: "claude-agent-acp",
         adapterPackage: "/opt/claude-agent-acp/lib/node_modules/@agentclientprotocol/claude-agent-acp/package.json",
         cli: "claude",
@@ -48,7 +48,7 @@ const PROFILES: Record<string, AgentProfile> = {
         backgroundPrompt: "Bash ツールの run_in_background を使って `sleep 90` をバックグラウンドで起動してください。起動したら完了を待たずに「起動しました」とだけ答えてください。",
     },
     codex: {
-        sandbox: "sbx-codex-acp",
+        sandbox: "sbx-acp-relay-codex",
         command: "codex-acp",
         adapterPackage: "/opt/codex-acp/lib/node_modules/@agentclientprotocol/codex-acp/package.json",
         cli: "codex",
@@ -76,7 +76,7 @@ export function sandboxName(): string {
 
 export function logDir(): string {
     const base = process.env.XDG_RUNTIME_DIR || "/tmp";
-    const dir = join(base, "sbx-claude-acp");
+    const dir = join(base, "sbx-acp-relay");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     return dir;
 }
@@ -172,7 +172,7 @@ export class SbxAcp {
         });
         void outbound.readable.pipeTo(raw.writable).catch(() => {});
 
-        const app = acp.client({ name: "sbx-claude-acp-poc" })
+        const app = acp.client({ name: "sbx-acp-relay-poc" })
             .onRequest(acp.methods.client.session.requestPermission, async (ctx) => {
                 this.inboundRequests.push("session/request_permission");
                 return this.onPermission(ctx.params);
@@ -215,7 +215,7 @@ export class SbxAcp {
         return this.agent.request(acp.methods.agent.initialize, {
             protocolVersion,
             clientCapabilities: CLIENT_CAPABILITIES,
-            clientInfo: { name: "sbx-claude-acp-poc", version: "0.0.0" },
+            clientInfo: { name: "sbx-acp-relay-poc", version: "0.0.0" },
         });
     }
 
