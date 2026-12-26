@@ -10,7 +10,7 @@ sbx 内で `claude-agent-acp` を ACP エージェントとして動かし、ホ
 
 ## まとめ
 
-ホストの ACP クライアントから、sbx 内の Claude Code を操作できました。ホストの Claude Code から MCP ツールで呼ぶところ（計画の #9）は、まだ試していません。
+ホストの Claude Code から、ACP クライアントになる MCP サーバーを通して、sbx 内の Claude Code を操作できました。
 
 | #   | 検証項目                           | 結果   | 実測値と根拠                                                                                                | 章       |
 |-----|------------------------------------|--------|-------------------------------------------------------------------------------------------------------------|----------|
@@ -23,7 +23,7 @@ sbx 内で `claude-agent-acp` を ACP エージェントとして動かし、ホ
 | 7   | プロセスの残留                     | 残らず | stdin を閉じても SIGKILL でも約 3〜4 秒で消えた。`nohup ... &` は未検証                                     | 8        |
 | 8   | 1 ターンの時間                     | 同程度 | 3〜5 ターン目が 829〜1070ms（sbx-claude-relay は 650〜832ms）                                               | 9        |
 | -   | `fs/*` と `terminal/*` を出さない  | 可     | 呼ばれたら `-32601` を返す。claude-agent-acp からは呼ばれなかった                                           | 3        |
-| 9   | ホストの Claude Code から呼び出し  | 未検証 | -                                                                                                           | -        |
+| 9   | ホストの Claude Code から呼び出し  | 可     | 起動、送信、待機、中断、停止、再開を MCP ツールでできた                                                     | 10       |
 
 sbx-claude-relay との比較は [comparison.md](comparison.md)、本実装に進む場合の方針案は [design.md](design.md) にあります。
 
@@ -247,3 +247,30 @@ sbx exec -i --no-progress sbx-claude-acp claude-agent-acp
 - ACP の応答には claude の `duration_ms` が無いので、relay の 6 章のように「wall − duration_ms」でオーバーヘッドを出せません。wall と ttft の差は 25〜170ms でした
 - キャッシュされるトークンが relay（約 41000）より多く、約 59000 でした。アダプターが足すシステムプロンプトやツールの分と思われます
 - 都度起動に比べて有利なのは relay と同じです。起動し直す場合のコストは、`sbx exec` + `initialize` + `session/resume` で約 1.4〜1.6 秒です（7 章、本章）
+
+## 10. ホストの Claude Code からの操作（実測）
+
+サーバーは `experiments/mcp-poc/server.ts` です。2026-12-26 に、ホストの Claude Code 2.1.358（モデルは `sonnet`）、sbx 内の Claude Code 2.1.358、ホストの Node v26.12.1 で確かめました。
+
+ACP クライアントになる最小の stdio MCP サーバーを作り、`.mcp.json` に登録しました。ホストの Claude Code は `claude -p` で起動し、使えるツールをこの MCP サーバーの 5 つに絞りました。対話モードの Claude Code では試していません。
+
+| 手順 | ツール   | 内容                                         | 結果                                                    |
+|------|----------|----------------------------------------------|---------------------------------------------------------|
+| 1    | `start`  | 新しいセッション                             | 3033ms で起動                                           |
+| 2    | `send`   | 合言葉を覚えさせる                           | 1480ms で `end_turn`                                    |
+| 3    | `send`   | 一文書いてから `echo` を実行し、結果を答える | 2524ms で `end_turn`。合言葉と `echo` の出力を答えた    |
+| 4    | `send`   | `sleep 60` を実行（`wait_seconds: 5`）       | 5 秒で `status: "running"`                              |
+| 5    | `wait`   | 待つ（`wait_seconds: 3`）                    | `status: "running"`                                     |
+| 6    | `cancel` | 中断                                         | 43ms で `cancelled`                                     |
+| 7    | `stop`   | 停止                                         | 終了コード 0                                            |
+| 8    | `start`  | 手順 1 のセッションを再開                    | 2622ms で起動                                           |
+| 9    | `send`   | 合言葉を聞く                                 | 1411ms で `end_turn`。合言葉を答えた                    |
+| 10   | `stop`   | 停止                                         | 終了コード 0                                            |
+
+- 起動は 2.6〜3.0 秒で、9 章の 1.3〜1.5 秒より長くかかりました。原因は調べていません
+- 最終応答は、最後の `tool_call` より後の `agent_message_chunk` をつないだものとしました。手順 3 では、ツールの実行前に出た「これから確認します。」が除かれ、最後の文だけが返りました
+    - ツールの実行の前後で `messageId` も変わっていました。最後の `messageId` の文だけを取り出す方法も使えそうです
+- 終わったあと、ホストに `sbx exec` と MCP サーバー、サンドボックスにラッパー、アダプター、claude、`sleep` のどれも残っていませんでした
+- MCP サーバーやホストの Claude Code を強制終了する場合は、この構成では試していません（`sbx exec` の SIGKILL は 8 章）
+
+最初に試したときは、サンドボックス内の claude が未ログインでした。`initialize` と `session/new` は成功し、`session/prompt` で初めて `-32000 Authentication required` が返りました。起動の成功だけでは、認証できているとは判断できません。サンドボックスを作り直すと解消しました（原因は特定できていません）。

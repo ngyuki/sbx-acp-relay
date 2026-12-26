@@ -4,7 +4,7 @@ ACP を使う方式（この PoC）と、[sbx-claude-relay](https://github.com/n
 
 - ACP の列の「〜章」は [verification.md](verification.md)、relay の列の「〜章」は relay の `notes/verification.md` の章です
 - 検証日と Claude Code のバージョンは両者で違います
-- relay は本実装まで済んでいて、ACP はスクリプトでの検証だけです。成熟度の差は比較に含めていません
+- relay は本実装まで済んでいて、ACP は最小の MCP サーバーでの検証（10 章）までです。成熟度の差は比較に含めていません
 
 ## 結論
 
