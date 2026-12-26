@@ -32,11 +32,14 @@ sbx（Docker Sandboxes）内の Claude Code / Codex を、ホスト側の同じ�
 
 - 型チェック：`npm run typecheck`
 - テスト：`npm test`（偽のエージェントを使う。サンドボックスと API は使わない）
+- 1 ファイルのバンドル：`npm run test:bundle`（依存や入口を変えたとき）
+- 動作確認：`node tests/smoke.ts claude|codex`（API の利用料がかかる。実行前にユーザーの了承を得る）
 - 実装が `notes/` の記述とずれたら、`notes/design.md`（必要なら `notes/requirements.md`）も更新する
 - 新しく実測したことは `notes/verification.md` に章として追記する
 
 ## 書き方
 
 - `.ts` のインデントは 4 スペース
+- 利用者から見える動作（ツール、環境変数、制約）が変わったら、`README.md`、`README_jp.md`、`skills/sbx-acp-relay/SKILL.md` も更新する
 - コミットメッセージとコードコメントは日本語、usage・ログ・エラーメッセージは英語
 - コミットメッセージは Conventional Commits の形式

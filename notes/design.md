@@ -137,6 +137,13 @@ Claude Code との違いです（12 章）。打ち切りの時間は Codex の�
 - `start` の `cwd` を、`sbx exec -w` と `session/new` の両方に渡します
 - 起動の前に `sbx exec [-w <cwd>] <sandbox> pwd` を実行します。サンドボックスが使えるかと `cwd` があるかを確かめ、省いたときはワークスペースのパスを得ます（`session/new` の `cwd` は必須のため）
 
+## 配布物
+
+- `npm run bundle` で、依存も含めて esbuild で 1 ファイル（`dist/sbx-acp-relay.js`）にまとめます。バージョンは `--define` で埋め込みます
+- `watch` のペインは、今動いている入口（`process.argv[1]`）を `watch` のサブコマンドで起動します。`src/` とバンドルのどちらでも同じ方法で動きます
+- `watch` には、サンドボックス名ではなくイベントログのパスを渡します。tmux のペインと MCP サーバーで環境変数が違うと、別の場所を見てしまうためです
+- 公開するときは、バンドルに入る依存のライセンス文を添える必要があります（relay の `scripts/third-party-licenses.ts`）
+
 ## プロセスの管理
 
 - 止めるときは、実行中のターンを `session/cancel` で中断してから stdin を閉じます。10 秒で終わらなければ、ホストの `sbx exec` を止めます
