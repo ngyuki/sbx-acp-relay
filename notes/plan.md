@@ -91,7 +91,7 @@ kit の名前と使い方、アダプターのバージョン、ACP のバージ
 
 - kit は `docker.io/sbx/claude-acp`（mixin）を `sbxenv.yaml` の `kits` に入れる。タグは `0.119.2` に固定する
 - ホスト側の ACP クライアントは公式 SDK（`@agentclientprotocol/sdk`）で書き、ACP v1 で検証する
-- 費用のかかる検証はモデルを `claude-sonnet-5-5` に固定する（sbx-claude-relay の 6 章と比べるため）
+- 費用のかかる検証はモデルを `sonnet`（`configOptions` のエイリアス。ID の `claude-sonnet-5-5` は指定できなかった）に固定する（sbx-claude-relay の 6 章と比べるため）
 - sbx の claude は既定で `bypassPermissions` なので、許可の問い合わせの検証ではセッションのモードを切り替える
 
 | #   | スクリプト          | 内容                                                                           | API 費用 |

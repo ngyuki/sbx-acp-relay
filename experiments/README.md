@@ -2,12 +2,19 @@
 
 [notes/verification.md](../notes/verification.md) の各章の根拠になった検証スクリプト。再検証するときに使う。
 
-- サンドボックスは、リポジトリのルートで `sbx env create .` を実行して作る
+- サンドボックスは、リポジトリのルートで `sbx env create .` を実行して作る（作成、削除、作り直しはユーザーが行う）
 - サンドボックス名は環境変数 `SBX_SANDBOX` で変えられる（既定は `sbx-claude-acp`）
 - 依存はリポジトリのルートで `npm install` して入れる
 - Node の型ストリップで `.ts` を直接実行する（例：`node experiments/probe.ts`）
-- 送受信した JSON-RPC は `$XDG_RUNTIME_DIR/sbx-claude-acp/*.jsonl` に記録する（認証まわりの中身は伏せる）
+- 送受信した JSON-RPC は `$XDG_RUNTIME_DIR/sbx-claude-acp/*.jsonl` に記録する（認証まわりの中身は伏せる）。ホストを再起動すると消える
 - エージェントにプロンプトを送るスクリプトは API の利用料がかかる
+- モデルは `configOptions` のエイリアス（`sonnet` など）で指定する。`claude-sonnet-5-5` のような ID は受け付けられない
+- 実行したあとは、ホストとサンドボックスの両方でプロセスが残っていないことを確かめる
+
+```sh
+pgrep -af "sbx exec"
+sbx exec sbx-claude-acp ps -eo pid,ppid,etime,args
+```
 
 | ファイル              | 確かめること                                                                       | 章   | API 費用 |
 |-----------------------|------------------------------------------------------------------------------------|------|----------|
