@@ -16,7 +16,6 @@ Host
     ACP adapter -> Claude Code / Codex
 ```
 
-- 想定する組み合わせは、Claude Code から Claude Code、Codex から Codex です
 - 通信は `sbx exec` の stdin と stdout だけで行います。ポートの公開やソケットのマウントはしません
 
 ## 必要なもの

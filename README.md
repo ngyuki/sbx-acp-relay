@@ -16,7 +16,6 @@ Host
     ACP adapter -> Claude Code / Codex
 ```
 
-- The intended combinations are Claude Code to Claude Code, and Codex to Codex
 - All communication goes through the stdin and stdout of `sbx exec`. No ports are published and no sockets are mounted
 
 ## Requirements
