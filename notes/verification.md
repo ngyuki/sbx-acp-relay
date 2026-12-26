@@ -330,3 +330,32 @@ ACP クライアントになる最小の stdio MCP サーバーを作り、`.mcp
 - ツールの出力は、標準の `content` ではなく `_meta.terminal_output_delta` に入っていました。`content` はターミナルの参照だけです。クライアントが `terminal: false` を宣言していても同じでした
 - `tool_call` の `title` には、実行したコマンドがそのまま入ります。Claude では `Terminal` でした
 - `codex app-server` の統計の送信先（`ab.chatgpt.com`）への接続を sbx のネットワーク制限が拒否し、stderr にエラーが出ました。許可はしていません。検証には影響しませんでした
+
+## 12. 本実装の動作確認（実測）
+
+`src/` の MCP サーバーを、2026-12-26 に本物のサンドボックスで確かめました。
+
+### MCP サーバーの一連の操作
+
+スクリプトは `tests/smoke.ts` です。Claude（`sonnet`）と Codex（`gpt-6.3-astra`）のどちらでも、すべて成功しました。
+
+- `cwd` に指定したサブディレクトリで動き、`resume_last` で再開すると同じディレクトリになりました
+- 最終応答には、ツールの実行前の文が入りませんでした
+- `send` の待ち時間切れで `running` が返り、`cancel` でターンと `sleep 60` が止まりました
+- `stop` の直後に、サンドボックスにプロセスは残っていませんでした。すぐに `resume_last` で再開でき、文脈も残っていました
+- ターンの実行中に MCP サーバーを SIGKILL し、すぐに別の MCP サーバーから再開できました。`previous_turn_lost: true` が返り、文脈も残っていました
+- 終わったあと、サンドボックスにプロセスは残りませんでした
+- `start` は 4.3〜8.1 秒かかりました。作業ディレクトリを確かめる `sbx exec` の分が増えたことと、2 つのサンドボックスを同時に動かしたことによると思われます（内訳は測っていません）
+
+### ホストの Claude Code と Codex からの呼び出し
+
+`claude -p`（2.1.358）と `codex exec`（0.164.0）から、`start`、`send` 2 回、`stop` を呼び、どちらも成功しました。対話モードでは試していません。
+
+Codex で分かったことは以下のとおりです。
+
+- `.codex/config.toml` は、信頼していないプロジェクトでは読み込まれず、ツールが見つかりませんでした。検証では、`-c` で MCP サーバーを指定しました
+- MCP ツールの呼び出しには承認が要ります。`codex exec` では `MCP tool call requires approval, but approval policy is never` で失敗しました。`default_tools_approval_mode = "approve"` をこのサーバーに指定すると呼べました
+- MCP ツールは最初の一覧に無く、モデルがツールを検索して見つける形でした。「ほかのツールを使わない」と指示すると、見つけられませんでした
+- `XDG_RUNTIME_DIR` は引き継がれず、作業ファイルは `/tmp/sbx-acp-relay-<uid>/` に作られました
+- `cwd` を指定しないと、`codex` を起動したディレクトリで MCP サーバーが動きました
+- 300 秒での打ち切りは、ソースで確かめただけで、実測していません

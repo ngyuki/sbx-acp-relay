@@ -1,6 +1,6 @@
 # 設計
 
-`sbx-acp-relay` の設計です。**まだ実装していません。** 作業の順番と完了の条件は [implementation-plan.md](implementation-plan.md)、方式を選んだ材料は [comparison.md](comparison.md) を参照してください。
+`sbx-acp-relay` の設計です。作業の順番と完了の条件は [implementation-plan.md](implementation-plan.md)、方式を選んだ材料は [comparison.md](comparison.md) を参照してください。
 
 文中の「〜章」は [verification.md](verification.md) の章、「relay」は [sbx-claude-relay](https://github.com/ngyuki/sbx-claude-relay) を指します。
 
@@ -64,11 +64,12 @@ Host
 
 ### メインエージェントが Codex でも動くようにする
 
-Codex のソース（`rust-v0.164.0` と `rust-v0.180.0`）で確かめた、Claude Code との違いです。実際に動かしては確かめていません。
+Claude Code との違いです（12 章）。打ち切りの時間は Codex のソース（`rust-v0.164.0` と `rust-v0.180.0`）で確かめただけで、実測していません。
 
 - MCP ツールの呼び出しは、既定で 300 秒で打ち切られます（公式ドキュメントの説明では 60 秒）。そのため、待ち時間の上限の既定は 240 秒にします
 - MCP サーバーに引き継ぐ環境変数の一覧に、`XDG_RUNTIME_DIR` と `TMUX` がありません。無くても動くようにし、`watch` を使うときは `env_vars` での指定を案内します
 - 作業ディレクトリは、設定で `cwd` を省くと Codex 側が決めたディレクトリになります。`CLAUDE_PROJECT_DIR` に当たるものは無いので、`sbxenv.yaml` は親ディレクトリにもさかのぼって探します
+- ツールの呼び出しには承認が要ります。`wait` と `status` には読み取り専用の印を付けます。`start` や `send` はワークスペースを変えうるので、承認を避けるための印は付けません。承認を省くかどうかは、利用者が Codex の設定で決めます
 
 ### エージェントごとの違いを 1 か所にまとめる
 
@@ -140,7 +141,7 @@ Codex のソース（`rust-v0.164.0` と `rust-v0.180.0`）で確かめた、Cla
 
 - 止めるときは、実行中のターンを `session/cancel` で中断してから stdin を閉じます。10 秒で終わらなければ、ホストの `sbx exec` を止めます
 - サンドボックス内のプロセスは、stdin が閉じれば数秒で消えます（8 章、11 章）。relay にある PID ファイルでの掃除は入れません
-    - `stop` の直後に同じセッションを再開しても動きました（10 章、11 章）。ただし、そのとき古いプロセスが残っていたかは確かめていません
+    - `stop` の直後や、MCP サーバーを SIGKILL した直後に同じセッションを再開しても動きました（12 章）
 - 同じサンドボックスの同じ名前は、所有者ファイルで排他します
 - MCP サーバーは、stdin が閉じたときと SIGTERM、SIGINT を受けたときに、すべてのサブエージェントを止めます
 

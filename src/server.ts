@@ -183,6 +183,7 @@ export async function runServer(profile: AgentProfile): Promise<void> {
             turn_id: z.string().optional().describe("Turn id returned by send (default: the latest turn)"),
             wait_seconds: waitSchema,
         },
+        annotations: { readOnlyHint: true },
     }, guard(async ({ name, turn_id, wait_seconds }, extra) => {
         const s = getSession(name);
         const turn = s.getTurn(turn_id);
