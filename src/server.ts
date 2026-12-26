@@ -4,6 +4,7 @@
 //   SBX_ACP_RELAY_SANDBOX           対象のサンドボックス名（既定: sbxenv.yaml の name、無ければ <agent>-<ディレクトリ名>）
 //   SBX_ACP_RELAY_MODEL             既定のモデル（既定: エージェントの既定のモデル）
 //   SBX_ACP_RELAY_MAX_WAIT_SECONDS  send/wait で待つ時間の上限（既定: 240）
+//   SBX_ACP_RELAY_WATCH             0 なら、start のときに watch のペインを開かない（既定: tmux の中なら開く）
 //   SBX_ACP_RELAY_WATCH_SPLIT_ARGS  watch のペインを開く tmux split-window のオプション（既定: -d -v -l 30% -b）
 //
 // stdout は MCP の通信に使うため、ログはすべて stderr に出す
@@ -133,9 +134,8 @@ export async function runServer(profile: AgentProfile): Promise<void> {
             model: z.string().optional().describe(`Model for the sub agent (default: ${defaultModel ?? "the agent's default"}). An unknown model is rejected with the list of available ones`),
             resume_session_id: z.string().optional().describe("Session id to resume"),
             resume_last: z.boolean().optional().describe("Resume the last session that used this name"),
-            watch: z.boolean().optional().describe("Open a tmux pane that shows the sub agent's activity (default: true when inside tmux)"),
         },
-    }, guard(async ({ name, cwd, model, resume_session_id, resume_last, watch }) => {
+    }, guard(async ({ name, cwd, model, resume_session_id, resume_last }) => {
         if (shuttingDown) throw new Error("the relay server is shutting down");
         if (sessions.get(name)?.alive) throw new Error(`session "${name}" is already running. Call stop first to restart it.`);
         let resume = resume_session_id;
@@ -152,10 +152,10 @@ export async function runServer(profile: AgentProfile): Promise<void> {
             const s = await promise;
             sessions.set(name, s);
             log(`started ${name} (resume=${resume ?? "-"}, cwd=${s.cwd})`);
-            // ペインを開けなくても、サブエージェントは使える
+            // 人が見るためのペインなので、開くかどうかをモデルには選ばせない。開けなくても、サブエージェントは使える
             let watchPane: string | null = null;
             let watchError: string | undefined;
-            if (watch ?? Boolean(process.env.TMUX)) {
+            if (process.env.TMUX && process.env.SBX_ACP_RELAY_WATCH !== "0") {
                 await openWatchPane(s.paths.events, splitArgs, undefined).then((p) => (watchPane = p), (e) => (watchError = e.message));
             }
             return json({ ...s.snapshot(), resumed: Boolean(resume), previous_turn_lost: s.previousTurnLost, watch_pane: watchPane, watch_error: watchError });

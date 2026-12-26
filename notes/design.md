@@ -105,6 +105,8 @@ Claude Code との違いです（12 章）。打ち切りの時間は Codex の�
 
 `name` を省くと `main` になります。
 
+tmux の中では、`start` のときに `watch` のペインも開きます。ペインは人が見るためのもので、メインエージェントには要るかどうかを判断できません。`start` に `watch` の引数を置いていたときは、Codex のモデルが `watch: false` を付けて呼び、ペインが開きませんでした。そのため引数は置かず、利用者が `SBX_ACP_RELAY_WATCH=0` で止めます。
+
 ### ターンと結果
 
 - 実行中に `send` したメッセージは待ち行列に入れ、前のターンの応答を受け取ってから送ります。アダプターの `promptQueueing` は使いません
@@ -159,12 +161,13 @@ Claude Code との違いです（12 章）。打ち切りの時間は Codex の�
 
 ## 環境変数
 
-| 名前                             | 内容                                                |
-|----------------------------------|-----------------------------------------------------|
-| `SBX_ACP_RELAY_SANDBOX`          | サンドボックス名                                    |
-| `SBX_ACP_RELAY_MODEL`            | 既定のモデル                                        |
-| `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（既定 240）       |
-| `SBX_ACP_RELAY_WATCH_SPLIT_ARGS` | `watch` のペインの開き方（tmux の `split-window`）  |
+| 名前                             | 内容                                                 |
+|----------------------------------|------------------------------------------------------|
+| `SBX_ACP_RELAY_SANDBOX`          | サンドボックス名                                     |
+| `SBX_ACP_RELAY_MODEL`            | 既定のモデル                                         |
+| `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（既定 240）        |
+| `SBX_ACP_RELAY_WATCH`            | `0` なら `start` のときに `watch` のペインを開かない |
+| `SBX_ACP_RELAY_WATCH_SPLIT_ARGS` | `watch` のペインの開き方（tmux の `split-window`）   |
 
 ## 採用しなかった案
 

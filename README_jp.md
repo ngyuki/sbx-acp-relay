@@ -100,7 +100,7 @@ ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
 | `watch`  | 動きを表示する tmux のペインを開く                                                |
 
 - `name` を分けると、複数のサブエージェントを並行して使えます
-- tmux の中で使うと、`start` のときに `watch` のペインも開きます。`watch: false` を渡すと開きません
+- tmux の中で使うと、`start` のときに `watch` のペインも開きます。開きたくないときは、環境変数 `SBX_ACP_RELAY_WATCH=0` を設定します
 
 ## 環境変数
 
@@ -109,6 +109,7 @@ ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
 | `SBX_ACP_RELAY_SANDBOX`          | サンドボックス名。未設定か空なら `sbxenv.yaml` から決める                                 |
 | `SBX_ACP_RELAY_MODEL`            | 新しい会話で使うモデル。未設定か空ならエージェントの既定。`start` の `model` が優先される |
 | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（秒）。既定は 240                                       |
+| `SBX_ACP_RELAY_WATCH`            | `0` なら、`start` のときに `watch` のペインを開かない                                     |
 | `SBX_ACP_RELAY_WATCH_SPLIT_ARGS` | ペインを開く `tmux split-window` のオプション。既定は `-d -v -l 30% -b`                   |
 
 `sbxenv.yaml` は、起動したディレクトリ（Claude Code ではプロジェクトのディレクトリ）から親にさかのぼって探します。`name` があればそれを使い、無ければ `sbx env create` と同じ `<agent>-<ディレクトリ名>` を使います。

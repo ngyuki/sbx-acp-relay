@@ -3,9 +3,9 @@
 // 環境変数 SERVER_SCRIPT で、src/main.ts の代わりにバンドルした 1 ファイルを確かめられる
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { after, afterEach, test } from "node:test";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -166,4 +166,20 @@ test("引数が誤っていれば usage を出して終わる", () => {
         assert.match(r.stderr, /usage:/);
         assert.equal(r.stdout, "");
     }
+});
+
+test("tmux の中では start でペインを開き、モデルの引数では止められない", async () => {
+    const log = join(sbx.dir, "tmux-calls");
+    writeFileSync(join(sbx.dir, "tmux"), `#!/bin/sh\necho "$1" >> "${log}"\necho %9\n`, { mode: 0o755 });
+    const tmux = { TMUX: "x", TMUX_PANE: "%1" };
+
+    const on = await connect("claude", tmux);
+    assert.equal((await on.call("start", { name: "pane", watch: false })).watch_pane, "%9");
+    assert.equal(readFileSync(log, "utf8"), "split-window\n");
+
+    const off = await connect("claude", { ...tmux, SBX_ACP_RELAY_WATCH: "0" });
+    assert.equal((await off.call("start", { name: "no-pane" })).watch_pane, null);
+    assert.equal(readFileSync(log, "utf8"), "split-window\n");
+    // 自動で開かない設定でも、watch ツールでは開ける
+    assert.equal((await off.call("watch", { name: "no-pane" })).watch_pane, "%9");
 });

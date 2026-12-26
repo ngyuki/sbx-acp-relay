@@ -100,7 +100,7 @@ ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
 | `watch`  | Open a tmux pane that shows the sub agent's activity                                   |
 
 - Use different `name` values to run several sub agents in parallel
-- Inside tmux, `start` also opens the `watch` pane. Pass `watch: false` to keep it closed
+- Inside tmux, `start` also opens the `watch` pane. Set the environment variable `SBX_ACP_RELAY_WATCH=0` to keep it closed
 
 ## Environment variables
 
@@ -109,6 +109,7 @@ ln -s "$PWD/skills/sbx-acp-relay" ~/.agents/skills/    # Codex
 | `SBX_ACP_RELAY_SANDBOX`          | Sandbox name. If unset or empty, it is taken from `sbxenv.yaml`                                           |
 | `SBX_ACP_RELAY_MODEL`            | Model for new conversations. If unset or empty, the agent's default. The `model` argument of `start` wins |
 | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | Upper limit in seconds for how long `send` and `wait` wait. The default is 240                            |
+| `SBX_ACP_RELAY_WATCH`            | Set to `0` to keep `start` from opening the `watch` pane                                                  |
 | `SBX_ACP_RELAY_WATCH_SPLIT_ARGS` | Options for the `tmux split-window` that opens the pane. The default is `-d -v -l 30% -b`                 |
 
 `sbxenv.yaml` is searched for from the startup directory (the project directory in Claude Code) up through its parents. Its `name` is used if present. Otherwise the name is `<agent>-<directory name>`, the same as `sbx env create` uses.
