@@ -8,8 +8,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 
 const agent = process.argv[2];
 if (agent !== "claude" && agent !== "codex") {
@@ -47,7 +47,7 @@ async function connect() {
     await client.connect(transport);
     const call = async (name: string, args: Record<string, unknown> = {}): Promise<any> => {
         const t0 = Date.now();
-        const r: any = await client.callTool({ name, arguments: { name: "smoke", ...args } }, undefined, { timeout: 200_000 });
+        const r: any = await client.callTool({ name, arguments: { name: "smoke", ...args } }, { timeout: 200_000 });
         console.log(`  ${name}: ${Date.now() - t0}ms`);
         if (r.isError) throw new Error(`${name}: ${r.content[0].text}`);
         return JSON.parse(r.content[0].text);
