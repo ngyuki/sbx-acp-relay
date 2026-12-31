@@ -144,6 +144,11 @@ env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 | `--max-wait-seconds` | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | `send` と `wait` で待つ時間の上限（秒）。既定は 240                                                                    |
 | `--watch-tmux-args`  | `SBX_ACP_RELAY_WATCH_TMUX_ARGS`  | `watch` のペインを開く `tmux split-window` のオプション。既定は `-d -v -l 30% -b`。空文字なら `start` のときに開かない |
 
+環境変数の無い引数もあります。
+
+- `--no-skills`：MCP サーバーから[スキル](#スキル)を配らないようにする
+- `--version`：バージョンを表示して終わる
+
 引数は `--agent=claude` と `--agent claude` のどちらの書き方もできます。ただし `--watch-tmux-args` は、値が `-` で始まるので `=` でつなげて書きます。
 
 ```json
@@ -158,7 +163,14 @@ env_vars = ["TMUX", "TMUX_PANE", "XDG_RUNTIME_DIR"]
 
 メインエージェントが MCP ツールを正しく使えるように、スキル（`skills/sbx-acp-relay/SKILL.md`）を用意しています。待ち方、結果の扱い、エラーのときの対応などを書いています。
 
-スキルは `npx skills` または `gh skill` でインストールできます。
+スキルは MCP サーバーが配るので、別にインストールする必要はありません。Claude Code では `/sbx-acp-relay:sbx-acp-relay` として見えます（コロンの前は、登録したサーバーの名前です）。
+
+- Claude Code v2.1.331 以降が必要です
+- `claude -p`、Agent SDK、`ANTHROPIC_BASE_URL` を変えた環境では使えません。Team と Enterprise のプランでは、既定で無効になっています
+- 権限モードによっては、Claude がスキルを読み込むときに確認が出ます
+- 無効にするときは、引数に `--no-skills` を付けます（`"args": ["--agent=claude", "--no-skills"]`）
+
+MCP のスキルを使えない環境（対応を確認できていない Codex など）では、`npx skills` または `gh skill` でインストールします。Claude Code でこの方法も使うと同じスキルが 2 つ見えるので、`--no-skills` を付けてください。
 
 ```sh
 npx skills add ngyuki/sbx-acp-relay -g
@@ -204,8 +216,6 @@ sbx env create sbxenv.codex.yaml
 ```
 
 開発中は `src/*.ts` を Node の型ストリップで直接実行します。`npm run bundle` は、依存も含めて 1 ファイル（`dist/sbx-acp-relay.js`）にまとめます。
-
-スキルを編集しながら確かめるときは、`npm run skill:link` で `~/.claude/skills` にシンボリックリンクを張ります。`npm run skill:copy` は、リンクの代わりにコピーします。どちらも、Codex で使うときは `npm run skill:link -- ~/.agents/skills` のように置き場所を渡します。
 
 ### テスト
 

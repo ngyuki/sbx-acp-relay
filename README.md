@@ -144,6 +144,11 @@ Use command line arguments or environment variables. If both are given, the comm
 | `--max-wait-seconds` | `SBX_ACP_RELAY_MAX_WAIT_SECONDS` | Upper limit in seconds for how long `send` and `wait` wait. The default is 240                                                              |
 | `--watch-tmux-args`  | `SBX_ACP_RELAY_WATCH_TMUX_ARGS`  | Options for the `tmux split-window` that opens the `watch` pane. The default is `-d -v -l 30% -b`. If empty, `start` does not open the pane |
 
+Two more arguments have no environment variable.
+
+- `--no-skills`: do not serve the [skill](#skill) from the MCP server
+- `--version`: print the version and exit
+
 You can write arguments as either `--agent=claude` or `--agent claude`. The exception is `--watch-tmux-args`: its value starts with `-`, so join it with `=`.
 
 ```json
@@ -158,7 +163,14 @@ If you raise the maximum wait, keep it below the tool timeout of the MCP client 
 
 A skill (`skills/sbx-acp-relay/SKILL.md`, in Japanese) is provided so that the main agent uses the MCP tools correctly. It covers how to wait, how to handle results, what to do on errors, and so on.
 
-The skill can be installed with `npx skills` or `gh skill`.
+The MCP server serves this skill itself, so there is nothing to install. In Claude Code it appears as `/sbx-acp-relay:sbx-acp-relay` (the part before the colon is the server name in the registration).
+
+- It needs Claude Code v2.1.331 or later
+- It is not available in `claude -p`, the Agent SDK, or when `ANTHROPIC_BASE_URL` points elsewhere. On Team and Enterprise plans it is off by default
+- Depending on the permission mode, Claude Code asks for confirmation when Claude loads the skill
+- To turn it off, add `--no-skills` to the arguments (`"args": ["--agent=claude", "--no-skills"]`)
+
+Where the skill cannot be served over MCP, such as in Codex, whose support has not been confirmed, install it with `npx skills` or `gh skill`. If you install it this way in Claude Code as well, the same skill shows up twice, so add `--no-skills`.
 
 ```sh
 npx skills add ngyuki/sbx-acp-relay -g
@@ -204,8 +216,6 @@ sbx env create sbxenv.codex.yaml
 ```
 
 During development, `src/*.ts` runs directly with Node's type stripping. `npm run bundle` bundles everything, dependencies included, into one file (`dist/sbx-acp-relay.js`).
-
-To try out the skill while editing it, `npm run skill:link` creates a symbolic link in `~/.claude/skills`. `npm run skill:copy` copies the skill instead of linking. For Codex, pass the destination to either command, for example `npm run skill:link -- ~/.agents/skills`.
 
 ### Tests
 
