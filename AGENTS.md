@@ -32,7 +32,7 @@ sbx（Docker Sandboxes）内の Claude Code / Codex を、ホスト側のコー�
 
 - 型チェック：`npm run typecheck`
 - テスト：`npm test`（偽のエージェントを使う。サンドボックスと API は使わない）
-- 1 ファイルのバンドル：`npm run test:bundle`（依存や入口を変えたとき）
+- 1 ファイルのバンドル：`npm run test:bundle`（依存、入口、`SKILL.md` を変えたとき）
 - 動作確認：`node tests/smoke.ts claude|codex`（API の利用料がかかる。実行前にユーザーの了承を得る）
 - 実装が `notes/` の記述とずれたら、`notes/design.md`（必要なら `notes/requirements.md`）も更新する
 - 新しく実測したことは `notes/verification.md` に章として追記する

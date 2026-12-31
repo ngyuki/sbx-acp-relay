@@ -2,13 +2,14 @@
 //
 // 環境変数 SERVER_SCRIPT で、src/main.ts の代わりにバンドルした 1 ファイルを確かめられる
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { after, afterEach, test } from "node:test";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { Client, STDIO_DEFAULT_MAX_BUFFER_SIZE } from "@modelcontextprotocol/client";
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { isProcessAlive, sessionPaths } from "../src/paths.ts";
 import { fakeSbx } from "./helpers.ts";
 
@@ -157,6 +158,49 @@ test("クライアントが切断したら、サブエージェントを止め�
     await s.client.close();
     await until(() => !isProcessAlive(s.pid));
     assert.equal(existsSync(owner), false);
+});
+
+test("スキルを配り、--no-skills では配らない", async () => {
+    const text = readFileSync(new URL("../skills/sbx-acp-relay/SKILL.md", import.meta.url), "utf8");
+    for (const args of [[], ["--no-skills"]]) {
+        const client = new Client({ name: "test", version: "0.0.0" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } });
+        await client.connect(new StdioClientTransport({
+            command: process.execPath,
+            args: [script, "--agent", "claude", ...args],
+            env: { ...(process.env as Record<string, string>), ...sbx.env, SBX_ACP_RELAY_SANDBOX: "box" },
+            stderr: "ignore",
+        }));
+        clients.push(client);
+        const declared = Boolean(client.getServerCapabilities()?.extensions?.["io.modelcontextprotocol/skills"]);
+        assert.equal(declared, args.length === 0);
+        if (declared) {
+            const { skills } = await new SkillsClient(client).list();
+            assert.deepEqual(skills.map((s) => s.frontmatter.name), ["sbx-acp-relay"]);
+            const content: any = (await client.readResource({ uri: skills[0].uri })).contents[0];
+            assert.equal(content.text, text);
+        }
+        assert.ok(!(await client.callTool({ name: "status", arguments: {} })).isError);
+    }
+});
+
+test("SDK が接続を閉じたら、stdin が開いたままでも終わる", async () => {
+    const p = spawn(process.execPath, [script, "--agent", "claude"], {
+        env: { ...process.env, ...sbx.env, SBX_ACP_RELAY_SANDBOX: "box" },
+        stdio: ["pipe", "ignore", "ignore"],
+    });
+    try {
+        p.stdin.on("error", () => {});
+        // 受信バッファの上限を超えるデータを送ると、SDK は接続を閉じる
+        p.stdin.write("x".repeat(STDIO_DEFAULT_MAX_BUFFER_SIZE + 1));
+        await until(() => p.exitCode !== null);
+    } finally {
+        p.kill("SIGKILL");
+    }
+});
+
+test("--version はバージョンだけを出す", () => {
+    const r = spawnSync(process.execPath, [script, "--version"], { encoding: "utf8", input: "" });
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, `${version}\n`, ""]);
 });
 
 test("引数が誤っていれば usage を出して終わる", () => {

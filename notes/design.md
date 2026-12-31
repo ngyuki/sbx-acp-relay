@@ -28,18 +28,20 @@ Host
 
 ## ソースとの対応
 
-| ファイル                | 役割                                                                         | relay からの引き継ぎ             |
-|-------------------------|------------------------------------------------------------------------------|----------------------------------|
-| `src/main.ts`           | 入口。引数を読み、MCP サーバーか `watch` を動かす                            | ほぼそのまま                     |
-| `src/config.ts`         | 設定を、引数、環境変数、既定値の順に決める                                   | 新規                             |
-| `src/server.ts`         | MCP ツールの定義、終了時の後片付け                                           | ほぼそのまま                     |
-| `src/agents.ts`         | エージェントごとの違い（起動するコマンドなど）                               | 新規                             |
-| `src/sandbox.ts`        | サンドボックス名を決める。作業ディレクトリを確かめる                         | 名前の導出を引き継ぐ             |
-| `src/acp-connection.ts` | `sbx exec` の起動と ACP の接続。capability の宣言、許可の問い合わせへの応答  | 新規（`experiments/lib` が土台） |
-| `src/session.ts`        | ターンの待ち行列、結果の組み立て、状態の保存、所有者の排他                   | SDK に依存しない部分を引き継ぐ   |
-| `src/paths.ts`          | ホスト側の作業ファイルの場所、名前の検証、制御文字の除去                     | ほぼそのまま                     |
-| `src/watch.ts`          | イベントログを tmux のペインに表示する                                       | 表示の変換を ACP に書き直す      |
-| `tests/fake-agent.ts`   | テスト用の ACP エージェント。偽の `sbx` から起動する                         | 新規                             |
+| ファイル                | 役割                                                                        | relay からの引き継ぎ             |
+|-------------------------|-----------------------------------------------------------------------------|----------------------------------|
+| `src/main.ts`           | 入口。引数を読み、MCP サーバーか `watch` を動かすか、バージョンを表示する   | ほぼそのまま                     |
+| `src/config.ts`         | 設定を、引数、環境変数、既定値の順に決める                                  | 新規                             |
+| `src/server.ts`         | MCP ツールの定義、終了時の後片付け                                          | ほぼそのまま                     |
+| `src/agents.ts`         | エージェントごとの違い（起動するコマンドなど）                              | 新規                             |
+| `src/sandbox.ts`        | サンドボックス名を決める。作業ディレクトリを確かめる                        | 名前の導出を引き継ぐ             |
+| `src/acp-connection.ts` | `sbx exec` の起動と ACP の接続。capability の宣言、許可の問い合わせへの応答 | 新規（`experiments/lib` が土台） |
+| `src/session.ts`        | ターンの待ち行列、結果の組み立て、状態の保存、所有者の排他                  | SDK に依存しない部分を引き継ぐ   |
+| `src/skill.ts`          | スキル（`SKILL.md`）を MCP で配る拡張を作る                                 | 新規                             |
+| `src/version.ts`        | バージョンを返す（バンドルでは埋め込んだ値、src からは `package.json`）     | 新規                             |
+| `src/paths.ts`          | ホスト側の作業ファイルの場所、名前の検証、制御文字の除去                    | ほぼそのまま                     |
+| `src/watch.ts`          | イベントログを tmux のペインに表示する                                      | 表示の変換を ACP に書き直す      |
+| `tests/fake-agent.ts`   | テスト用の ACP エージェント。偽の `sbx` から起動する                        | 新規                             |
 
 ホスト側の作業ファイルは `$XDG_RUNTIME_DIR/sbx-acp-relay/<sandbox>/` に置きます。`XDG_RUNTIME_DIR` が無ければ、一時ディレクトリの `sbx-acp-relay-<uid>/<sandbox>/` に置きます（Codex から起動したときなど）。
 
@@ -142,11 +144,25 @@ tmux の中では、`start` のときに `watch` のペインも開きます。�
 
 ## 配布物
 
-- `npm run bundle` で、依存も含めて esbuild で 1 ファイル（`dist/sbx-acp-relay.js`）にまとめます。バージョンは `--define` で埋め込みます
+- `npm run bundle` で、依存も含めて esbuild で 1 ファイル（`dist/sbx-acp-relay.js`）にまとめます
+    - バージョンとスキル（`SKILL.md`）は、esbuild の `define` で `SBX_ACP_RELAY_VERSION` と `SBX_ACP_RELAY_SKILL` として埋め込みます（`scripts/bundle.ts`）。バンドルの横にはほかのファイルが無いためです。src から動かすときは `package.json` と `skills/` を読みます
+    - 長い文字列を CLI の `--define` に渡すにはシェルでのエスケープが難しいので、esbuild の JS API を使います
 - `watch` のペインは、今動いている入口（`process.argv[1]`）を `watch` のサブコマンドで起動します。`src/` とバンドルのどちらでも同じ方法で動きます
 - `watch` には、サンドボックス名ではなくイベントログのパスを渡します。tmux のペインと MCP サーバーで環境変数が違うと、別の場所を見てしまうためです
 - `v` で始まるタグをプッシュすると、GitHub Actions がリリースを作ります。mise の github バックエンドで入れられるよう、アーカイブの直下に実行ファイル `sbx-acp-relay` を置きます
 - バンドルに入る依存のライセンス文は、`scripts/third-party-licenses.ts` で `THIRD_PARTY_LICENSES` にまとめ、アーカイブに入れます。ライセンス文の無い依存があれば、バンドルは失敗します
+
+## スキルの配布
+
+- メインエージェント向けのスキル（`skills/` の `SKILL.md`）は、MCP サーバーが Skills extension（`io.modelcontextprotocol/skills`）で配ります（`src/skill.ts`）。サーバーとスキルのバージョンが必ずそろい、別にインストールする必要もないためです
+    - 公式ドキュメントは、全員に同じスキルはプラグインなどで配ることを勧めています。しかし、プラグインでは MCP サーバーの本体（mise などで入れるコマンド）と一緒に配りにくいので、採りませんでした
+    - 正本は `skills/` に置いたままにします。MCP のスキルを使えない環境では、`npx skills` などでここから入れられます
+    - `--no-skills` を付けると、拡張を宣言しません。`npx skills` などで入れたスキルと重なるときに使います
+- Claude Code がスキルを読むのは、プロトコル 2026-07-28 で応答するサーバーだけです。そのため、MCP SDK は v2（`@modelcontextprotocol/server`）を使い、`serveStdio` で応答します。`server.connect()` では 2026-07-28 に応答しません
+    - `serveStdio` は、古いプロトコルのクライアントにも応答します
+    - サーバーの生成（`createServer`）は接続のたびに呼ばれ、様子見の接続の分は途中で捨てられることがあります。セッションなどの状態と終了処理は、その外に置きます
+    - 受信エラーなどで SDK が接続を閉じると、stdin は読まれなくなり `end` も来ません（14 章）。transport の `onclose` でも終了処理を呼びます
+    - SDK の `extensions` は experimental なので、SDK のバージョンは固定します
 
 ## プロセスの管理
 
@@ -154,7 +170,7 @@ tmux の中では、`start` のときに `watch` のペインも開きます。�
 - サンドボックス内のプロセスは、stdin が閉じれば数秒で消えます（8 章、11 章）。relay にある PID ファイルでの掃除は入れません
     - `stop` の直後や、MCP サーバーを SIGKILL した直後に同じセッションを再開しても動きました（12 章）
 - 同じサンドボックスの同じ名前は、所有者ファイルで排他します
-- MCP サーバーは、stdin が閉じたときと SIGTERM、SIGINT を受けたときに、すべてのサブエージェントを止めます
+- MCP サーバーは、stdin が閉じたとき、SDK が接続を閉じたとき、SIGTERM、SIGINT を受けたときに、すべてのサブエージェントを止めます
 
 ## エラーの扱い
 
