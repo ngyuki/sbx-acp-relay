@@ -1,6 +1,6 @@
 {
   "name": "@ngyuki/sbx-acp-relay",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "type": "module",
   "description": "MCP server that drives Claude Code or Codex inside a Docker Sandbox (sbx) as a persistent sub agent over ACP",
