@@ -104,6 +104,7 @@ export async function runServer(config: Config): Promise<void> {
             "The sub agent keeps its conversation context across send calls until stop is called. " +
             "It works only on the sandbox workspace and cannot run commands on the host. " +
             "The workspace is mounted at the same path as on the host, so pass your current working directory as cwd (e.g. a git worktree under the workspace). " +
+            "If the sandbox was created in clone mode, that path is a private clone instead: your uncommitted changes and later commits are not in it, and its changes reach the host only when they are committed there and fetched from the sandbox-<name> git remote. " +
             "To continue a previous conversation, pass resume_last or resume_session_id. " +
             "If previous_turn_lost is true in the result, the last turn was cut off before it finished: check the workspace and ask the sub agent to redo or continue it.",
         inputSchema: {

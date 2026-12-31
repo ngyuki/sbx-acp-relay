@@ -34,3 +34,19 @@ sbx exec sbx-acp-relay-claude ps -eo pid,ppid,etime,args
 | `bench.ts`            | 起動と 1 ターンの時間（sbx-claude-relay の 6 章と同じ質問）                        | 9 章 | あり     |
 | `mcp-poc/server.ts`   | 最小の stdio MCP サーバー。`.mcp.json` からホストの Claude Code が起動する         | 10 章| あり     |
 | `mcp-poc/smoke.ts`    | MCP サーバーのツールを、プロンプトを送らずに呼べるか                               | 10 章| なし     |
+| `clone-mode.ts`       | clone モードで、コミットの受け取りと `sbx stop` の後の再開ができるか               | 13 章| あり     |
+
+clone モードを確かめるときは、検証専用の git リポジトリを用意し、その `sbxenv.yaml` で `workspace` を次のように書いてサンドボックスを作る。
+
+```yaml
+workspace:
+  path: ${{ env.projectDir }}
+  clone: true
+```
+
+`tests/smoke.ts` も使う。作業ディレクトリの `smoke-claude/` と `smoke-codex/` を、あらかじめコミットしておく（クローンにはコミット済みのものしか入らないため）。
+
+```sh
+SBX_ACP_RELAY_SANDBOX=<name> SMOKE_WORKSPACE=<repo> node tests/smoke.ts claude
+node experiments/clone-mode.ts claude <name> <repo>
+```

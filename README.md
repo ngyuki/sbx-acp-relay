@@ -80,6 +80,23 @@ additionalWorkspaces:
 - The paths listed under `additionalWorkspaces` must exist on the host. Remove the ones your repository does not have, and add `.codex` for Codex
 - Always keep `sbx-acp-relay` itself outside the mounts. The host runs it directly, so it must not be in a place the sub agent can modify. When installed with mise, it is placed in mise's install directory
 
+### Clone mode
+
+With the following `workspace` (or `sbx env create --clone`), the sub agent works on a private clone inside the sandbox instead of the files on the host.
+
+```yaml
+workspace:
+  path: ${{ env.projectDir }}
+  clone: true
+```
+
+- The clone is placed at the same path as on the host, so you can pass a host path as `cwd` of `start`
+- The clone contains only what was committed when the sandbox was created. Uncommitted changes and worktrees created on the host later are not in it
+- Changes made by the sub agent do not appear in the working tree on the host. Have it commit them, then run `git fetch sandbox-<sandbox name>` on the host to receive them. Review the changes before merging them
+- The host repository is mounted read-only at `/run/sandbox/source`. The sub agent can also read untracked files and files listed in `.gitignore` (such as `.env`)
+- Paths inside the clone cannot be listed under `additionalWorkspaces`
+- Using a `path` other than the repository root has not been tested
+
 ## Registration
 
 ### Claude Code

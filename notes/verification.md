@@ -372,3 +372,37 @@ Codex で分かったことは以下のとおりです。
 - 中断は Claude が 95ms、Codex が 122ms でした
 - `start` は 2.1〜13.9 秒かかりました。長かったのはどちらも最初の 1 回（9.9 秒と 13.9 秒）で、止まっていたサンドボックスの起動を含みます
 - 終わったあと、サンドボックスにプロセスは残りませんでした
+
+## 13. clone モードのサンドボックス（実測）
+
+検証日：2026-12-31
+
+`workspace.clone: true`（`sbx create --clone` と同じ）で作ったサンドボックスでも使えるかを、Claude と Codex で確かめました。スクリプトは `tests/smoke.ts` と `experiments/clone-mode.ts` です。検証専用のリポジトリを clone 元にし、そのルートを `workspace.path` に指定しました。
+
+- 環境：sbx v0.57.0、sbx 内 Claude Code 2.1.358（`sonnet`）、`codex` コマンド 0.180.0（モデルは `gpt-6.3-astra`）。kit は `sbxenv.claude.yaml`、`sbxenv.codex.yaml` と同じです
+
+### clone モードの基本動作
+
+- クローンは、サンドボックスの中でも**ホストと同じ絶対パス**に置かれました。`sbx exec` の既定の作業ディレクトリもここで、`-w` にホストのパスをそのまま渡せました
+- clone 元は `/run/sandbox/source` に読み取り専用でマウントされ、書き込みは `Read-only file system` で失敗しました
+- クローンに入るのはコミット済みの内容だけでした。未コミットの変更、未追跡のファイル、ignore されたファイルは入りません。ただし `/run/sandbox/source` からはどれも読めました
+- サンドボックスの作成後にホストで足したコミット、ディレクトリ、worktree は、クローンには現れませんでした。ホストの worktree のパスを `-w` に渡すと、終了コード 127 で失敗しました
+    - 今回の clone 元にはリモートが無く、クローンの `origin` は `/run/sandbox/source` でした。クローンの中で `git fetch origin` をすると、ホストで足したコミットを取り込めました。clone 元にリモートがある場合は確かめていません
+- クローンの中で作った worktree は `-w` に使えました
+- クローンのコミットの作者名は `agent` でした
+- ホストのリポジトリには `sandbox-<サンドボックス名>` の git remote が追加され、`git fetch` でクローンのコミットを受け取れました
+    - `sbx stop` をすると remote は外れ、次の起動で戻ります。取得したコミットは `refs/sandboxes/<サンドボックス名>/` にも残りました
+
+### sbx-acp-relay の結果
+
+`src/` を変えずに、Claude と Codex のどちらでもすべて成功しました。
+
+- `tests/smoke.ts` の全項目が通りました（`SMOKE_WORKSPACE` に clone 元のパスを指定）。`cwd` の指定、中断、`resume_last`、MCP サーバーを SIGKILL した後の再開を含みます
+- サブエージェントにコミットさせ、ホストで `git fetch` して受け取れました。ホストの作業ツリーは変わりませんでした
+- `stop` のあと `sbx stop` でサンドボックスを止めても、`resume_last` で会話を再開でき、クローンのファイルも残っていました
+
+### わかったこと
+
+- `cwd` にはホストのパスを渡せますが、指すのはホストのディレクトリではなくクローンです。クローンに無いディレクトリ（ホストで後から作った worktree など）は使えません
+- サブエージェントの変更はホストの作業ツリーに現れません。コミットさせて `git fetch sandbox-<サンドボックス名>` で受け取る必要があります
+- リポジトリのサブディレクトリを `workspace` に指定した場合（このリポジトリの `sbxenv.*.yaml` の形）の clone モードは、確かめていません

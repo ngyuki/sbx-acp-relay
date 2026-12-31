@@ -3,6 +3,8 @@
 // usage: node tests/smoke.ts claude|codex
 //
 // サンドボックスは SBX_ACP_RELAY_SANDBOX で変えられる（既定は sbx-acp-relay-<agent>）
+// 作業ディレクトリを置くワークスペースは SMOKE_WORKSPACE で変えられる（既定はこのリポジトリの workspace/）
+// clone モードのサンドボックスでは、smoke-<agent>/ をコミットしてある clone 元のパスを渡す
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -17,7 +19,8 @@ if (agent !== "claude" && agent !== "codex") {
 const sandbox = process.env.SBX_ACP_RELAY_SANDBOX || `sbx-acp-relay-${agent}`;
 // 費用を抑えるため、Claude では sonnet を使う。Codex は既定のモデルのまま
 const model = process.env.SBX_ACP_RELAY_MODEL || (agent === "claude" ? "sonnet" : "");
-const cwd = fileURLToPath(new URL(`../workspace/smoke-${agent}`, import.meta.url));
+const workspace = process.env.SMOKE_WORKSPACE || fileURLToPath(new URL("../workspace", import.meta.url));
+const cwd = `${workspace}/smoke-${agent}`;
 
 let failures = 0;
 function check(label: string, ok: boolean, detail: unknown = ""): void {
@@ -93,6 +96,7 @@ for (let i = 0; i < 10; i++) {
     await new Promise((r) => setTimeout(r, 1000));
 }
 check("no leftover", left.length === 0, left);
-rmdirSync(cwd);
+// SMOKE_WORKSPACE のディレクトリは、用意されたものなので消さない
+if (!process.env.SMOKE_WORKSPACE) rmdirSync(cwd);
 console.log(failures ? `${failures} FAILED` : "ALL PASS");
 process.exit(failures ? 1 : 0);
